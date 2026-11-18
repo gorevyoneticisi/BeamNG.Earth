@@ -1108,13 +1108,15 @@ def _take_pads(fuel_pads):
 
 
 def build(aid, lat, lon, hm_zoom, q, cx, cy, size, out_dir, name, ter_name=None, fuel_pads=None, provisional=False,
-          ground_at=(0.0, 0.0)):
-    """_build, given up (pools.Abandoned) once a teleport leaves anchor aid (_abandon_check)."""
+          ground_at=(0.0, 0.0), rush=None):
+    """_build, given up (pools.Abandoned) once a teleport leaves anchor aid (_abandon_check). rush: the time.time()
+    from which the car needs the block within moments (budget.rush: before the server's other work from then)."""
     _BUILDING[0] += 1               # (the pool's one job thread: _warm_loop reads it)
+    import budget
     import revisit
     depth = revisit.depth()         # (the block cache's scope, blockcache.Build: closed if the build raised)
     try:
-        with _abandon_check(out_dir, aid):
+        with _abandon_check(out_dir, aid), budget.rush(rush):
             return _build(aid, lat, lon, hm_zoom, q, cx, cy, size, out_dir, name, ter_name, fuel_pads, provisional,
                           ground_at)
     finally:
@@ -4209,8 +4211,9 @@ def _publish_skin(private, out_dir, vfs_dir, names, info, follow):
 @mapillaryinputs.build_inputs()
 def roads_geo(aid, lat, lon, zoom, gx, gy, gzoom, out_dir, vfs_dir, sidewalks, lift, buildings, left_hand, mph, q,
               gas_stations, buried=0.0, lamp_region=None, country=None, content=True, skin=True, exact=None, pole_profile=None,
-              de_junctions=False, towns_on=False, wear=None, deck_follow=None):
-    """earthd.Server.build_roads_geo here (road-tile pool): geotile (gx, gy)'s content (content: built in its own
+              de_junctions=False, towns_on=False, wear=None, deck_follow=None, rush=None):
+    """earthd.Server.build_roads_geo here (road-tile pool; rush: the time.time() from which the car reaches the tile
+    within moments, budget.rush: before the server's other work from then, PR #1516): geotile (gx, gy)'s content (content: built in its own
     frame, or from the revisit cache; gzoom its DEM zoom, the rules its own place's), anchor aid's skin (skin) and its
     parts' exact variants for that anchor (exact: {what: {pivot}}, or "auto": those of the content built here that its
     rigid placement would leave off, roads.geo_exact_auto). Returns {"content": (vfs path, chunks, info,
@@ -4218,6 +4221,9 @@ def roads_geo(aid, lat, lon, zoom, gx, gy, gzoom, out_dir, vfs_dir, sidewalks, l
     watch = _stack_watch(f"road geotile {gx}_{gy}")
     chk = _abandon_check(out_dir, aid)      # (given up once a teleport leaves aid: pools.Abandoned)
     chk.__enter__()
+    import budget
+    first = budget.rush(rush)
+    first.__enter__()
     workspace = ExitStack()
     try:
         out = {"content": None, "skin": None, "exact": {}, "stages": {}}
@@ -4311,9 +4317,10 @@ def roads_geo(aid, lat, lon, zoom, gx, gy, gzoom, out_dir, vfs_dir, sidewalks, l
             if out["skin"] is not None:
                 out["skin"] = _publish_skin(private, out_dir, vfs_dir, names, out["skin"][1], follow)
         out["time"] = {"content_s": t1 - t0, "content_cpu": c1 - c0, "skin_s": t2 - t1, "skin_cpu": c2 - c1,
-                       "exact_s": time.perf_counter() - t2}
+                       "exact_s": time.perf_counter() - t2, "rush": first.on}
         return out
     finally:
+        first.__exit__()
         workspace.close()
         chk.__exit__()
         watch.cancel()
