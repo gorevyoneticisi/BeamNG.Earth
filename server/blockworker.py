@@ -491,11 +491,15 @@ def init(cache_dir, offline, roads, grading, road_widths, surface, warm_q, log_l
         import roads as roadsmod
         roadsmod.ROADS_IN_GROUND = roads_in_ground
     import budget
+    how = None
     try:
-        budget.lower_priority(nice, worker=True)    # (Windows: the server's class, as inherited)
+        # (Windows: the server's class, as inherited; the work for later in the idle class beside it, budget.background)
+        how = budget.lower_priority(nice, worker=True)
     except (OSError, AttributeError):
         pass
     serverlog.configure(log_level)
+    if how and sys.platform == "win32":     # (PR #1516: the Windows priority class a lower worker runs in)
+        logging.getLogger(__name__).info("worker priority: %s", how)
     ppid = _parent_pid()
     if ppid:
         threading.Thread(target=_watch_parent, args=(ppid,), daemon=True, name="parent-watch").start()
