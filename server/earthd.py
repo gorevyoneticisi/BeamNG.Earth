@@ -7229,6 +7229,12 @@ class Server:
         newest = max((c.active for c in self.connections if c.active is not None), default=None)
         keep |= {(aid, *a.first_terrain) for aid, a in sorted(self.anchors.items())[-2:]
                  if a.first_terrain is not None and (newest is None or aid > newest)}
+        # (PR #1516: the blocks a player's prediction lists now stay too: the block the mod asks for next and the chain
+        # after it, built ahead on the car's road; evicted, they were built again as the car asked for them)
+        for c in list(getattr(self, "connections", ())):
+            aid = getattr(c, "active", None)
+            keep |= {(aid, b.cx, b.cy) for b in [getattr(c, "predicted_block", None),
+                                                 *(getattr(c, "predicted_chain", None) or ())] if b is not None}
         import budget
         cap = min(HM_CACHE, HM_CACHE_TIER.get(budget.TIER, HM_CACHE))
         # (the blocks the mod never had first, then the ones it did, each least recently used first: a lap of Daytona
