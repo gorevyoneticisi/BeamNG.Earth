@@ -47,6 +47,7 @@ Help: [discord.gg/tgf](https://discord.gg/tgf) (#beamng-earth). All files: [the 
 - Deciduous woods worldwide should have fewer conifers. Winter trees have thinner crowns and fewer oaks and
   beeches keep a full crown of dead leaves. Not yet verified in game.
 - Overture's 2026-12-16 release (schema 2.1.0) should now be accepted: only the order of the bbox fields changed in the parts we read; not tested on a full first visit in a game.
+- With road bumps enabled, paved roads have gentler short ripples and shallower patches. Dirt roads and mapped speed humps keep their shape.
 
 ### Fixed
 - Ghost Traffic 1.7 should keep spawning cars as you drive into newly loaded areas, without restarting traffic.
