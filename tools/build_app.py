@@ -80,10 +80,12 @@ def version_files(work, ver):
     (asInvoker, the supported Windows versions, long paths; it adds Common Controls) with the app's identity."""
     v4 = win_version(ver)
     dotted = ".".join(map(str, v4))
-    strings = {"CompanyName": "TecnaGamer", "FileDescription": "BeamNG.Earth launcher and world server",
+    strings = {"CompanyName": "BeamNG.Earth combined build (gorevyoneticisi)",
+               "FileDescription": "BeamNG.Earth launcher and world server (combined build)",
                "FileVersion": ver, "InternalName": NAME, "LegalCopyright": "Copyright (c) 2026 TecnaGamer, MIT License",
                "OriginalFilename": f"{NAME}-{ver}.exe", "ProductName": NAME, "ProductVersion": ver,
-               "Comments": "Drive the real world in BeamNG.drive. https://github.com/TecnaGamer/BeamNG.Earth"}
+               "Comments": "Drive the real world in BeamNG.drive. A combined build of github.com/TecnaGamer/BeamNG.Earth: "
+                           "https://github.com/gorevyoneticisi/BeamNG.Earth"}
     vf = os.path.join(work, "version_info.txt")
     with open(vf, "w", encoding="utf-8") as f:
         f.write("VSVersionInfo(\n"

@@ -82,7 +82,7 @@ def _app_version():
 
 
 SERVER_VERSION = _app_version()
-PROJECT_URL = "https://github.com/TecnaGamer/BeamNG.Earth"
+PROJECT_URL = "https://github.com/gorevyoneticisi/BeamNG.Earth"
 USER_AGENT = f"BeamNG.Earth/{SERVER_VERSION} (+{PROJECT_URL})"
 KINDS = ("demand", "prefetch", "background", "predownload", "urgent")
 # "urgent": demand that goes first (the block the player waits on: its base photo). Demand takes a token only while

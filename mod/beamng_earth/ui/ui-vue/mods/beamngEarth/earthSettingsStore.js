@@ -327,14 +327,14 @@ export const settingsSchema = [
       { id: "reportOpen", type: "feedback", what: "report", label: "settings.item.reportOpen.label", name: "settings.item.reportOpen.name", desc: "settings.item.reportOpen.desc" },
       { id: "profilerOpen", type: "feedback", what: "profiler", label: "settings.item.profilerOpen.label", name: "settings.item.profilerOpen.name", desc: "settings.item.profilerOpen.desc" },
       { id: "reportPost", type: "links", name: "settings.item.reportPost.name", desc: "settings.item.reportPost.desc",
-        links: [ { label: "settings.item.reportPost.link.githubissues", url: "https://github.com/TecnaGamer/BeamNG.Earth/issues" } ] },
+        links: [ { label: "settings.item.reportPost.link.githubissues", url: "https://github.com/gorevyoneticisi/BeamNG.Earth/issues" } ] },
     ],
   },
   {
     name: "About", label: "settings.page.about",
     items: [
       { id: "links", type: "links", name: "settings.item.links.name", desc: "settings.item.links.desc",
-        links: [ { label: "settings.item.links.link.github", url: "https://github.com/TecnaGamer/BeamNG.Earth" }, { label: "settings.item.links.link.discord", url: "https://discord.gg/tgf" }, { label: "settings.item.links.link.kofi", url: "https://ko-fi.com/tecnagamer" }, { label: "Patreon", url: "https://www.patreon.com/tecnagamer" } ] },
+        links: [ { label: "settings.item.links.link.github", url: "https://github.com/gorevyoneticisi/BeamNG.Earth" }, { label: "settings.item.links.link.discord", url: "https://discord.gg/tgf" }, { label: "settings.item.links.link.kofi", url: "https://ko-fi.com/tecnagamer" }, { label: "Patreon", url: "https://www.patreon.com/tecnagamer" } ] },
       { id: "connection", type: "info", name: "settings.item.connection.name", desc: "settings.item.connection.desc" },
       { id: "anchor", type: "info", name: "settings.item.anchor.name", desc: "settings.item.anchor.desc" },
       { id: "player", type: "info", name: "settings.item.player.name", desc: "settings.item.player.desc" },

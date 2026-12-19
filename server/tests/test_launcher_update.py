@@ -14,7 +14,7 @@ import launcher
 import symlinks  # noqa: E402  (#427: whether this machine lets a test make a link)
 import localization
 
-NEWER = {"current": "1.0.0", "latest": "1.1.0", "url": "https://github.com/TecnaGamer/BeamNG.Earth/releases/tag/v1.1.0"}
+NEWER = {"current": "1.0.0", "latest": "1.1.0", "url": "https://github.com/gorevyoneticisi/BeamNG.Earth/releases/tag/v1.1.0"}
 
 
 class UpdateAtStart(unittest.TestCase):

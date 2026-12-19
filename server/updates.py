@@ -22,7 +22,8 @@ import time
 
 import netfetch
 
-REPO = "TecnaGamer/BeamNG.Earth"
+REPO = "gorevyoneticisi/BeamNG.Earth"      # (this combined build's releases: the app updates from them)
+UPSTREAM = "TecnaGamer/BeamNG.Earth"            # (the original project, credited and openable)
 LATEST_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 PAGE_URL = f"https://github.com/{REPO}/releases"      # the downloads (.exe / AppImage)
 # the folder with VERSION: above server/, or the packaged app's bundle (launcher.py frozen by PyInstaller, where
@@ -136,7 +137,8 @@ OPEN_PREFIX = f"https://github.com/{REPO}/"
 # ... and the settings page's About links (the game's openWebBrowser refuses every site outside its own domain filter:
 # "unable to open webpage due to domain filter", 2026-11-05): the project's Discord, Ko-fi and Patreon, exactly, and a
 # contributor's GitHub profile (github.com/<login>, nothing after it)
-OPEN_EXACT = ("https://discord.gg/tgf", "https://ko-fi.com/tecnagamer", "https://www.patreon.com/tecnagamer", f"https://github.com/{REPO}")
+OPEN_EXACT = ("https://discord.gg/tgf", "https://ko-fi.com/tecnagamer", "https://www.patreon.com/tecnagamer", f"https://github.com/{REPO}",
+              f"https://github.com/{UPSTREAM}")
 _PROFILE = re.compile(r"https://github\.com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
 
 
