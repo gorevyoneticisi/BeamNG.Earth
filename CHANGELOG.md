@@ -39,6 +39,7 @@ Help: [discord.gg/tgf](https://discord.gg/tgf) (#beamng-earth). All files: [the 
 ### Added
 - **Experimental detail levels for imported 3D buildings.** With `BNE_3DMR_LOD=on`, inexpensive models can stay visible at a smaller screen size, and costly models can switch to the mapped building's simpler shape at a distance. This setting is off by default.
 - In driver and passenger views, nearby raindrops now fade out farther from the camera. This should keep rain out of the cabin while leaving it visible beyond the windshield.
+- In Poland, power poles should now follow OpenStreetMap and BDOT10k. Optional Mapillary observations can help distinguish nearby mapped supports along a power line. They cannot add poles or wires on their own. Enable under Experimental → Mapillary access token and restart the world server. Not yet tested in game.
 - Overture's 2026-12-16 release (schema 2.1.0) should now be accepted: only the order of the bbox fields changed in the parts we read; not tested on a full first visit in a game.
 
 ### Fixed
