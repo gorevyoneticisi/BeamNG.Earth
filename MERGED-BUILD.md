@@ -40,6 +40,8 @@ Everyone playing together in multiplayer needs this same build.
    do that).
 10. #1510: generic crop plants on cropland (GENERIC_CROP after upstream's BUSH; the masks keep crops outside New
     Zealand).
+11. #1129: mapped boundaries (walls, fences, hedges) and gate openings; its conflicts drafted by gemini-3.8-flash and
+    reviewed and corrected here.
 
 ## Left out, and why
 
@@ -57,7 +59,7 @@ No effect on play (tools only): #1313, #1523. #1388: replaced by its split, #162
 Not taken: #1449 (Hong Kong road heights: rewrites code the road fork replaced), #1615 (replaces upstream's 3dmr
 bridge plumbing).
 
-Queued (need a hand port; most conflict with the road fork or with upstream's newer code): #1129, #1362, #1423,
+Queued (need a hand port; most conflict with the road fork or with upstream's newer code): #1362, #1423,
 #1424, #1425, #1485, #1492, #1512, #1669, and not yet tried: #1130, #1156, #1177, #1247, #1392, #1453, #1483,
 #1509, #1571, #1663.
 
