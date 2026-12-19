@@ -147,7 +147,9 @@ class WordingTest(unittest.TestCase):
                  "de_berlin", "de_bw", "de_hessen", "de_nds", "de_nrw", "delaware", "eox2016", "estonia", "flanders",
                  "france", "hongkong", "indiana", "it_bolzano", "it_pcn", "japan", "luxembourg", "ma2025", "md6in",
                  "naip", "naipusda", "ncarolina", "netherlands", "newjersey", "newyork", "ohio", "ontario", "penn",
-                 "poland", "pt_dgt2018", "pt_dgt2021", "spain", "swiss", "usgs", "vermont", "virginia"}
+                 "poland", "pt_dgt2018", "pt_dgt2021", "spain", "swiss", "usgs", "vermont", "virginia",
+                 # (BeamNG.Earth-Merged: PR #1542's ten German states)
+                 "de_hamburg", "de_bremen", "de_sh", "de_mv", "de_bb", "de_st", "de_sn", "de_th", "de_saarland", "de_rp"}
     # What each licence asks the credit to carry (~/bnge-aiops/handoffs/tq-provider-terms.md, 2026-12-14): the
     # modification note (CC BY 4.0 3(a)(1)(B), dl-de/by-2-0 clause 3, Hesse's HVGG section 18, GSI's processed note,
     # CUZK's description of the changes, Bavaria's "whether changes were made"), the years / dates and the forms

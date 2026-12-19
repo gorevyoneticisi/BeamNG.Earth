@@ -1806,9 +1806,19 @@ def _md_versions(buildings=False):
     md = getattr(_st(), "md", None)     # (the server's own process too: _square_disk)
     if md is None:
         return None
+    if not buildings:
+        return md.versions()
     # (MapData.versions(buildings=True) adds the OSM years', colours' and measured roofs' identities itself: one
-    # source for the road processes' keys and earthd's geo_content_key, which reads it the same way)
-    return md.versions(buildings=bool(buildings))
+    # source for the road processes' keys and earthd's geo_content_key, which reads it the same way; a map data
+    # whose versions() takes no argument gets them added here)
+    try:
+        return md.versions(buildings=True)
+    except TypeError:
+        import lod2roofs
+        import osmcolours
+        import osmyears
+        return dict(md.versions(), osmyears=osmyears.identity(md), osmcolours=osmcolours.identity(md),
+                    lod2=lod2roofs.identity(md))
 
 
 def _nyc_key(frame, box, cache_dir=None):

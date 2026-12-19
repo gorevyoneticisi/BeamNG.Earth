@@ -4141,7 +4141,7 @@ def _cell_road_specs(feats, urban_fn, towns=None):
                 continue
             street = out[i].street
             if street is None:
-                default = walk_sides(out[i], left_hand) if has_sidewalks(out[i]) else ()
+                default = walk_sides(out[i], left_hand_of(feats)) if has_sidewalks(out[i]) else ()  # (PR #1595; the fork's driving side: the layer's own)
             else:
                 default = tuple(side for side, walk in ((1, street.left), (-1, street.right)) if walk)
             attached, _ = _separate_walk_sides(feats, i, default, explicit_only=True)
