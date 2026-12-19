@@ -149,6 +149,7 @@ import mapcells  # noqa: E402
 import pacer  # noqa: E402
 import deshadow as deshadowmod  # noqa: E402
 import farfield  # noqa: E402
+import farhandoff  # noqa: E402
 import farpvs as farpvsmod  # noqa: E402
 import bc7  # noqa: E402
 import terraincache  # noqa: E402
@@ -7994,7 +7995,7 @@ class Server:
                 self.piece_parts[(anchor.id, node.key)] = {"built": built, "tex": tex}
                 while len(self.piece_parts) > PIECE_PARTS:
                     self.piece_parts.popitem(last=False)
-            built = farfield.clip_built(built, tile.quad)
+            built = self._clip_piece(anchor, tile, built)
         from cliffsettings import SETTINGS as cliff_settings
         cliff_context = {}
         photo = None
@@ -8382,6 +8383,39 @@ class Server:
             revisitmod.fault(here=True)
             return None
 
+    def _global_geometry(self, z, x, y):
+        """A global far tile's geometry with its fault record (as _tile_geometry's GTile path; PR #1570's handoff
+        source)."""
+        def base_for(graded):           # (airportgrade's integer level rule, as blockworker._far_dem)
+            return self.airports.wrap(self.dem) if self.airports is not None and graded else self.dem
+        base = base_for(airportgrademod.graded_zoom(z))
+        zoom = farfield.global_dem_zoom(z, self.layout.cells)
+        ref = farfield.global_dem_zoom(z + 1, self.layout.cells)
+        if self.far_pool is not None:
+            return self.far_pool.submit(blockworker.far_global_geometry, z, x, y, zoom, ref, self.layout).result()
+        with revisitmod.scope() as b:
+            if self.sea is not None:
+                base = seacarvemod.SeaDem(base, None)
+            built = farfield.build_global(base, z, x, y, zoom, ref, self.layout)
+        return revisitmod.stamp(built, b)
+
+    @functools.lru_cache(maxsize=PIECE_PARTS)
+    def _handoff_source(self, z, x, y, geometry_version):
+        """Share the global rim by tile and the geometry version used to build it (PR #1570)."""
+        return self._global_geometry(z, x, y)
+
+    def _clip_piece(self, anchor, tile, built):
+        """A piece's geometry clipped to its quad, its edges stitched to the neighbouring global tiles' rims
+        (farhandoff, PR #1570)."""
+        clipped = farfield.clip_built(built, tile.quad)
+        quad = np.asarray(tile.quad).reshape(4, 2)
+        edges = []
+        for side, z, x, y in tile.seams:
+            neighbour = self._handoff_source(z, x, y, farfield.GLOBAL_GEO_VERSION)
+            edge = farhandoff.global_edge(neighbour, anchor.frame, tile, side, z, x, y)
+            edges.append((quad[side], quad[(side + 1) % 4], edge, neighbour.size / self.layout.cells))
+        return farhandoff.join_edges(clipped, edges)
+
     def _tile_geometry(self, anchor, tile):
         """Geometry for direct builds and photo-driven cliff refreshes, without retaining meshes in RAM. The Built
         carries its fault record (revisit.stamp: the far-tile process's, or this build's own scope here), taken by
@@ -8389,17 +8423,7 @@ class Server:
         def base_for(graded):           # (airportgrade's integer level rule, as blockworker._far_dem)
             return self.airports.wrap(self.dem) if self.airports is not None and graded else self.dem
         if isinstance(tile, farfield.GTile):
-            base = base_for(airportgrademod.graded_zoom(tile.z))
-            zoom = farfield.global_dem_zoom(tile.z, self.layout.cells)
-            ref = farfield.global_dem_zoom(tile.z + 1, self.layout.cells)
-            if self.far_pool is not None:
-                return self.far_pool.submit(blockworker.far_global_geometry, tile.z, tile.x, tile.y,
-                                            zoom, ref, self.layout).result()
-            with revisitmod.scope() as b:
-                if self.sea is not None:
-                    base = seacarvemod.SeaDem(base, None)
-                built = farfield.build_global(base, tile.z, tile.x, tile.y, zoom, ref, self.layout)
-            return revisitmod.stamp(built, b)
+            return self._global_geometry(tile.z, tile.x, tile.y)
         node = tile.base if isinstance(tile, farfield.Piece) else tile
         lvl = node.level
         zoom = anchor.zooms[max(lvl, 0)]
@@ -8421,7 +8445,7 @@ class Server:
             revisitmod.stamp(built, b)
         if node is tile:
             return built
-        out = farfield.clip_built(built, tile.quad)
+        out = self._clip_piece(anchor, tile, built)      # (PR #1570: its edges stitched to the horizon)
         out.revisit_faults = getattr(built, "revisit_faults", None)     # (the node's record: its piece's grid)
         return out
 

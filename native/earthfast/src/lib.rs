@@ -141,6 +141,7 @@ mod deshadow;
 mod colormatch;
 mod finished_tile;
 mod farglobal;
+mod farhandoff;
 mod farlocal;
 mod farpvs;
 mod farsel;
@@ -7007,6 +7008,7 @@ fn earthfast(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(farglobal::far_global_mesh, m)?)?;
     m.add_function(wrap_pyfunction!(farglobal::far_normal_err, m)?)?;
     m.add_function(wrap_pyfunction!(farglobal::far_clip_mesh, m)?)?;
+    m.add_function(wrap_pyfunction!(farhandoff::far_handoff_stitch, m)?)?;
     m.add_function(wrap_pyfunction!(geocontent::geo_owns, m)?)?;
     m.add_function(wrap_pyfunction!(geocontent::clip_tris_convex, m)?)?;
     m.add_function(wrap_pyfunction!(f32z::f32_pack, m)?)?;
