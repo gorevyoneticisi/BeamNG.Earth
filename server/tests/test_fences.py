@@ -50,7 +50,7 @@ class PlaceTest(unittest.TestCase):
     def test_scaled_noise_wall_fits_the_road_without_reviving_a_gate_panel(self):
         wall = self.line("wall", {"wall": "noise_barrier", "height": "4.8"}, [[10., 9.], [90., 9.]])
         spec = type("S", (), {"width": 14.})()
-        road = [("road", spec, np.array([[0., 0., 5.], [100., 0., 5.]]), None)]
+        road = [roadsmod.near_road("road", spec, np.array([[0., 0., 5.], [100., 0., 5.]]), None)]  # (the road fork's rows)
         kwargs = dict(roads=road)
         got = fences.rows(self.frame, lambda key: wall, (0., 0., 100., 100.),
                           lambda la, lo: np.full(np.shape(la), 5.), **kwargs)
