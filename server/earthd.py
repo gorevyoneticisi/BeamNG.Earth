@@ -5917,6 +5917,7 @@ class Server:
     def base_revisit_key(self, anchor, cx, cy, snow=SNOW_LIVE):
         """The revisit key of the block's finished base photo, or None (revisit off, no imagery). snow: the photo job's
         snapshot (base_snow; SNOW_LIVE: read now)."""
+        import roadappearance
         import season as seasonmod
         im = self.imagery
         if not revisitmod.ON or im is None or not hasattr(im, "chain") or not hasattr(anchor, "lat"):
@@ -5934,7 +5935,7 @@ class Server:
                                   self.road_widths is not None, self.surface is not None, anchor.zooms[0],
                                   terraincache.PHOTO_EXT, terraincache.NO_PACK, ("rules", Server.ground_rules(self)),
                                   ("pads", Server._base_pad_digest(self, anchor, cx, cy)),
-                                  *BASE_PAINT_PARTS,
+                                  *BASE_PAINT_PARTS, *roadappearance.photo_key(roadsmod.ROADS_IN_GROUND),
                                   *((("genground", vegetationmod.VERSION, getattr(self, "veg", None) is not None,
                                       ("shade", genground.SHADE_VERSION, getattr(self, "dem", None) is not None),
                                       genground.block_fade_key()),)
@@ -8269,6 +8270,7 @@ class Server:
         (any anchor's, any session's); a piece's is its node's (the same texture). snow: the spec it is rendered with
         (far_snow; None: no snow, no key part). pads: the render's pad snapshot (tile_pads; None: none, the same part
         as []; a global tile paints none, no part), tq276."""
+        import roadappearance
         import season as seasonmod
         im = self.imagery
         sn = snowcovermod.key_parts(snow)
@@ -8294,14 +8296,16 @@ class Server:
                               self.mapdata.versions() if self.mapdata is not None else None,
                               self.road_widths is not None, self.surface is not None, self.layout.cells,
                               anchor.zooms[max(tile.level, 0)], *gen, *sn, ("pads", surfacemod.pads_key(pads)),
+                              anchor.zooms[max(tile.level, 0)], *gen, *sn, ("pads", surfacemod.pads_key(pads)),
+                              *roadappearance.photo_key(surfacemod.far_photo_roads(tile.size, px)),
                               *self._far_tex_tag(anchor, tile))
 
     def _far_tex_tag(self, anchor, tile):
         """Codex r2 #4: a far texture's rock and snow come from its geometry's grid, so its key takes the geometry's
         airport tag (blockworker.far_tag / far_global_tag) where that is an area tag; () off, beyond reach and at a
         coarse level (dev's key there). farfin inherits it through its base key. Codex r5 #3: at an anchor level <= 0
-        with grading and joint bridge profiles on (blockworker.far_policy_r) the geometry's ("rules", ...): this
-        server's ground rules, the whole snapshot."""
+        with grading and joint bridge profiles on (blockworker.far_policy_r) the geometry's ("rules", ...):
+        this server's ground rules, the whole snapshot."""
         ag = getattr(self, "airports", None)
         if isinstance(tile, farfield.GTile):
             tag = blockworker.far_global_tag(ag, tile.z, tile.x, tile.y)
@@ -15508,6 +15512,9 @@ def _local_locks(ap, cache_dir):
 
 def run(ap, args):
     try:            # first, before any startup work (the CDN lookups below fetch): a mixed install never serves
+        from roadappearance import active as active_road_tint
+        if active_road_tint() is not None and not getattr(getattr(fast._ef, "PaintStyle", None), "SUPPORTS_ROAD_TINT", False):
+            raise fast.NativeMissing("Road appearance requires a rebuilt earthfast module.")
         fast.require_far_lease("the world server")      # (with fast.require(MIN_VERSION): every kernel it calls)
     except fast.NativeMissing as ex:
         log.error("startup refused: %s", ex)            # (the launcher's "Last error": server_start_diagnostic)

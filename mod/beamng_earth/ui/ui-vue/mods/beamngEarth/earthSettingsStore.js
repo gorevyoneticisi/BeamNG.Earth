@@ -85,6 +85,16 @@ export const settingsSchema = [
       { id: "realGravity", type: "bool", default: true, name: "settings.item.realGravity.name", desc: "settings.item.realGravity.desc" },
       { id: "lowFuelPrompt", type: "bool", default: true, name: "settings.item.lowFuelPrompt.name", desc: "settings.item.lowFuelPrompt.desc" },
       { id: "roads", type: "bool", default: true, name: "settings.item.roads.name", desc: "settings.item.roads.desc" },
+      { id: "roadAppearance", type: "select", default: "original", name: "Road appearance",
+        desc: "Tint generated paved road surfaces in BeamNG.Earth.", note: RESTART_NOTE,
+        options: [{ label: "Original", value: "original" }, { label: "Dark Gray (#555555)", value: "darkGray" },
+          { label: "Charcoal (#303030)", value: "charcoal" }, { label: "Almost Black (#181818)", value: "almostBlack" },
+          { label: "Custom", value: "custom" }] },
+      { id: "roadColor", type: "hex", default: "#555555", name: "Custom road color",
+        desc: "Enter six hex digits, for example #555555.", note: RESTART_NOTE, showIf: c => c.roadAppearance === "custom" },
+      { id: "roadStrength", type: "float", min: 0, max: 100, step: 1, default: 100, name: "Road color strength (%)",
+        desc: "0% uses the original pavement color. 100% uses the selected color.", note: RESTART_NOTE,
+        showIf: c => c.roadAppearance !== "original" },
       { id: "highwaySigns", type: "bool", default: true, name: "settings.item.highwaySigns.name", desc: "settings.item.highwaySigns.desc" },
       { id: "models3dmr", type: "bool", default: true, name: "settings.item.models3dmr.name", desc: "settings.item.models3dmr.desc",
         note: RESTART_NOTE },
@@ -677,6 +687,14 @@ export function onNumberEnter(item, text) {
   const n = Number(String(text).trim())
   if (String(text).trim() === "" || !Number.isFinite(n)) return false
   config.value[item.id] = Math.max(item.min ?? -Infinity, Math.min(item.max ?? Infinity, n))
+  updateSetting(item.id)
+  return true
+}
+
+export function onHexEnter(item, text) {
+  const hex = String(text).trim().replace(/^#/, "")
+  if (!/^[0-9a-f]{6}$/i.test(hex)) return false
+  config.value[item.id] = "#" + hex.toUpperCase()
   updateSetting(item.id)
   return true
 }
