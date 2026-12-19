@@ -16,6 +16,10 @@ Not sure? Windows: the `.exe`. Linux or Steam Deck: the `.AppImage`. Then in the
 level. Step by step: [Install and play](https://github.com/TecnaGamer/BeamNG.Earth#install-and-play).
 Help: [discord.gg/tgf](https://discord.gg/tgf) (#beamng-earth). All files: [the release page](https://github.com/TecnaGamer/BeamNG.Earth/releases/tag/v1.11.5-beta).
 
+### Added
+- **Settings > World > Season date** lets you choose a month and day for trees, grass and ground colours or follow
+  the real date. Select **Restart world server** to apply the change. Not yet tested in game.
+
 ### Changed
 - The game should no longer use the shared road decision archive for anything you drive on: road plans and road facts should now be made on your computer. The archive itself stays switched on in the download settings, but this release takes nothing from it (a teleport may still download some archive data that then goes unused), so the only changes you should notice are the one-time re-plan and the BeamMP sharing restart below; not yet checked on a full first visit in a game.
 - Places you have visited before should be planned once more after this update (a one-time slower first visit to each place; in the US this may also download that place's lidar road heights again, up to about 50 MB a cell, and if a download fails the game should fall back to its estimate), because releases since 1.11.4 beta may have kept road plans, terrain and lidar road heights made with the shared road decision archive's answers. Everything saved before this release is ignored rather than deleted (a partly downloaded lidar measurement from an earlier release is left in place too) and should simply age out. Not yet checked on a full revisit in a game.
@@ -40,6 +44,8 @@ Help: [discord.gg/tgf](https://discord.gg/tgf) (#beamng-earth). All files: [the 
 - **Experimental detail levels for imported 3D buildings.** With `BNE_3DMR_LOD=on`, inexpensive models can stay visible at a smaller screen size, and costly models can switch to the mapped building's simpler shape at a distance. This setting is off by default.
 - In driver and passenger views, nearby raindrops now fade out farther from the camera. This should keep rain out of the cabin while leaving it visible beyond the windshield.
 - In Poland, power poles should now follow OpenStreetMap and BDOT10k. Optional Mapillary observations can help distinguish nearby mapped supports along a power line. They cannot add poles or wires on their own. Enable under Experimental → Mapillary access token and restart the world server. Not yet tested in game.
+- Deciduous woods worldwide should have fewer conifers. Winter trees have thinner crowns and fewer oaks and
+  beeches keep a full crown of dead leaves. Not yet verified in game.
 - Overture's 2026-12-16 release (schema 2.1.0) should now be accepted: only the order of the bbox fields changed in the parts we read; not tested on a full first visit in a game.
 
 ### Fixed
