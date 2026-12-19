@@ -187,6 +187,10 @@ work used AI assistance. The Polish in-game check covered the interface and key 
 | LINZ aerial imagery (`s3://nz-imagery`, read once while developing; not downloaded by the game) | Toitū Te Whenua Land Information New Zealand | New Zealand's roof colour proportions (`NZ_ROOF_PAINTS`): 5,359 roofs in nine towns; only the proportions and median colours are in the code | CC BY 4.0 | "LINZ aerial imagery (CC BY 4.0)" | in use (2026-11-27) |
 | Mapillary street-level imagery (viewed once while developing; no photos kept or distributed) | Mapillary (Meta) | New Zealand's wall colour and material proportions (`NZ_WALL_PAINTS`, `NZ_HOUSE_WALLS`, `NZ_HOUSE_BRICK`): noted by eye for 260 houses in nine towns' suburbs (colours from the 220 not brick) | photos CC BY-SA 4.0; viewing through the API for this use confirmed by Mapillary support (2026-11) | "Building colour proportions derived from street-level imagery on Mapillary (https://www.mapillary.com)" | in use (2026-11-28) |
 
+## Audio assets
+
+- `mod/beamng_earth/levels/beamng_earth/art/sound/rumble_strip.ogg`: original recording created and supplied by ProxyFirewall202, converted to mono OGG and cross-faded for looping. Copyright © ProxyFirewall202; permission granted to include and redistribute it as part of BeamNG.Earth. No standalone reuse license is granted.
+
 ## Software and libraries
 
 | Software | Used for | Licence | Status |
