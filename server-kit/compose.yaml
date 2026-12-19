@@ -1,0 +1,37 @@
+# BeamNG.Earth BeamMP server (the combined build) with a web UI. See README.md.
+#   Game port: 30312 TCP and UDP (the VPS forwards it to this machine through WireGuard).
+#   Web UI:    8097 (LAN and Tailscale only: the VPS does not forward it).
+#   Data:      the HDD folder below. If the HDD is not mounted the folder is missing and Docker refuses to start the
+#              container, instead of creating an empty folder on the SSD.
+#   Updates:   the web UI's Updates tab installs the bundle from the GitHub releases of UPDATE_REPO.
+name: beamng-earth
+
+services:
+  server:
+    build:
+      context: .
+      args:
+        BASE: ghcr.io/tecnagamer/beamng.earth-server:1.11.4-beta
+    image: beamng-earth-server-merged:local
+    container_name: beamng-earth-server
+    restart: unless-stopped
+    stop_grace_period: 40s
+    ports:
+      - "30312:30312/tcp"
+      - "30312:30312/udp"
+      - "8097:8097/tcp"
+    volumes:
+      - type: bind
+        source: /mnt/sdd2/beamng-earth-server/data
+        target: /data
+        bind:
+          create_host_path: false
+    environment:
+      GAME_PORT: "30312"
+      WEBUI_PORT: "8097"
+      UPDATE_REPO: gorevyoneticisi/BeamNG.Earth
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
