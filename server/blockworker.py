@@ -977,13 +977,14 @@ def veg_geo(aid, lat, lon, zoom, gx, gy, out_dir, vfs_dir, flat=False):
     # the build switches, the widths, the DEM; none: its cell is not kept, nor is the geotile. The aerial's road surface
     # verdicts its cell was built with are checked as the cell's file is (vegetation.rs_tag). Codex r384-vegkey P1)
     import vegetation as vegetationmod
+    import easterntrees
     ckey = geotiles.tile_cell(gx, gy)
     vid = _veg().cell_ident()
     sr16 = norway_sr16.cell_tag(*ckey[1:]) if norway_sr16.ON else None     # (PR #1624)
     if vid is None:
         return _veg_geo(aid, lat, lon, zoom, gx, gy, out_dir, vfs_dir, flat)
     k = revisit.key("vegg", str(tkey), int(zoom), bool(flat), _md_versions(), ("rules", _ground_rules()), ("veg", vid),
-                    *((("sr16", sr16),) if sr16 else ()))
+                    *((("sr16", sr16),) if sr16 else ()), easterntrees.signature())
     got = revisit.load(_s.cache_dir, "vegg", k)
     if got is not None:
         blobs, extra = got

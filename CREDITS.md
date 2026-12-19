@@ -36,6 +36,26 @@ work used AI assistance. The Polish in-game check covered the interface and key 
 Polish power supports and national boundary: GUGiK / Geoportal, BDOT10k and PRG,
 retrieved 2026-11-28 and processed by BeamNG.Earth.
 [Data notice and reuse terms](server/data/polish_poles.NOTICE.md).
+## Tree material preparation (feature branch)
+
+The 24 original tree meshes, original generated foliage and oak/maple/birch/beech bark artwork,
+including their derived maps, are contributed under the repository's **MIT License** ([LICENSE](LICENSE)).
+The orchard willow bark remains **CC0-1.0**, credited separately below.
+The asset [NOTICE](tools/tree_assets/NOTICE.txt) is included with the standalone package.
+
+Tree-material preparation (**branch**, not active in game): Poly Haven's `pine_tree_01`, `fir_tree_01`,
+`pine_bark` and `bark_willow`, [CC0 1.0](https://polyhaven.com/license). Per-file authors, source URLs,
+sizes and checksums are in [the source lock](tools/tree_assets/sources.json). Original maps are fetched
+only by the offline developer tool; generated outputs carry their own provenance manifest.
+
+Tree-model prototypes (**branch**): original procedural geometry authored by `tools/build_tree_models.py`.
+The eight-cell summer foliage atlas was generated with OpenAI image_gen (generation ID
+`01a22e24-bcde-7bf3-9bcf-5f0aafcace00`), not scanned or sourced from Poly Haven. All prototype trunks
+previously shared the CC0 `bark_willow` maps credited above (now retained for orchard prototypes).
+Oak/maple/birch/beech have a separate generated four-cell bark atlas (`tools/tree_assets/bark_atlas.png`,
+image_gen output `exec-15ccc446-280f-4d97-bab3-7a903054aa6f.png`); derived normals and roughness
+are artistic estimates, not measured scans. [Model notes](tools/tree_assets/MODELS.md)
+and the standalone package's `tree-model-provenance.json` distinguish generated foliage from CC0 bark.
 
 ## Regional furniture experiment (bundled, opt-in)
 
