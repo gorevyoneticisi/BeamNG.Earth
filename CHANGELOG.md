@@ -47,10 +47,15 @@ Help: [discord.gg/tgf](https://discord.gg/tgf) (#beamng-earth). All files: [the 
 - Deciduous woods worldwide should have fewer conifers. Winter trees have thinner crowns and fewer oaks and
   beeches keep a full crown of dead leaves. Not yet verified in game.
 - Overture's 2026-12-16 release (schema 2.1.0) should now be accepted: only the order of the bbox fields changed in the parts we read; not tested on a full first visit in a game.
+- With road bumps enabled, paved roads have gentler short ripples and shallower patches. Dirt roads and mapped speed humps keep their shape.
 
 ### Fixed
 - Ghost Traffic 1.7 should keep spawning cars as you drive into newly loaded areas, without restarting traffic.
 - Reduced the chance that Autodrive lets off the throttle every few seconds on long, clear straights (speed swinging between about 70 and 95 km/h): a late obstacle check now keeps to the distance the previous check found clear instead of stopping; not tested in game.
+
+### Fixed
+- Mapped turning circles use their mapped position and diameter where available, with kerbs on residential streets.
+  Residential road edges keep their kerbs where the sidewalk is mapped separately, when the map data has the per-side tags.
 
 ## 1.11.4 beta (2026-12-16)
 
@@ -666,6 +671,10 @@ base), teddante (two merged fixes), Deniall (the macOS CrossOver guide) and Icoo
 
 ### Fixed
 - Distant terrain tiles no longer stay hidden when an origin rebase interrupts a queued global tile swap.
+## Unreleased
+
+- Road GPS keeps a planned route in flight without repeatedly asking for a new one. If the provider's daily quota is
+  exhausted, the map gives the reset time and waits until then to request another road route.
 
 ## 1.10.1 beta (2026-11-15)
 

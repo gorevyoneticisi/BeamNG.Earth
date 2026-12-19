@@ -33,8 +33,9 @@ RAIL_PROPS = os.environ.get("BNE_RAIL_PROPS", "off").strip().lower() in _ON
 LAMP_TAGS = os.environ.get("BNE_LAMP_TAGS", "off").strip().lower() in _ON
 # the switches that read the drive shards (their build in MapData.versions() only then)
 SHARDS = CALMING or UNPAVED or ENDS or RAIL_PROPS
-VERSION = 2                 # the rules' version (MapData.versions()' "drive" entry): bumped when one changes output
-                            # (2: BNE_NODE_MARKINGS restyles or drops the junctions' crosswalks by the mapped crossings)
+VERSION = 3                 # the rules' version (MapData.versions()' "drive" entry): bumped when one changes output
+                            # (2: BNE_NODE_MARKINGS restyles or drops the junctions' crosswalks by the mapped crossings;
+                            # 3: PR #1595's turning circles and residential kerbs)
 
 SWITCHES = ("BNE_CALMING", "BNE_UNPAVED", "BNE_ROAD_BARRIERS", "BNE_ROAD_ENDS", "BNE_NODE_MARKINGS", "BNE_RAIL_PROPS",
             "BNE_LAMP_TAGS")
