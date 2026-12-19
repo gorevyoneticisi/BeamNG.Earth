@@ -42,6 +42,14 @@ Everyone playing together in multiplayer needs this same build.
     Zealand).
 11. #1129: mapped boundaries (walls, fences, hedges) and gate openings; its conflicts drafted by gemini-3.8-flash and
     reviewed and corrected here.
+12. #1156: park paths and promenades, sports pitch lines and mown turf (BNE_PARKS / BNE_PITCHES, on). Fixed for today's
+    dev: the park test splits at the park's edge (upstream's _merc_k moved the bushes' median), the paver texture
+    and the red cycleway material use DDS.
+13. #1130: mapped hedges from the game's stock hedge foliage (only its own commit was new, on top of #1129). Fixed for
+    today's dev: its trees.update wrapper passes upstream's fill and cover flags (new shapes came all at once), a
+    replaced hedge tile is retired like dropKey's, the hedge handoff touches only hedge tiles' visibility.
+14. #1512: fictional storefronts, mall frontages and mapped roadside signs (opt-in, Settings > Experimental).
+15. #1669: a paved-road colour selector.
 
 ## Left out, and why
 
@@ -59,7 +67,7 @@ No effect on play (tools only): #1313, #1523. #1388: replaced by its split, #162
 Not taken: #1449 (Hong Kong road heights: rewrites code the road fork replaced), #1615 (replaces upstream's 3dmr
 bridge plumbing).
 
-Queued (need a hand port; most conflict with the road fork or with upstream's newer code): #1362, #1423,
+Queued (need a hand port; most conflict with the road fork or with upstream's newer code): #1423,
 #1424, #1425, #1485, #1492, #1512, #1669, and not yet tried: #1130, #1156, #1177, #1247, #1392, #1453, #1483,
 #1509, #1571, #1663.
 
@@ -102,3 +110,12 @@ cross-platform kind; every player on Windows builds alike), and one Hong Kong / 
   (tools/package.py --beammp). Build both from the tagged commit with the release earthfast build installed.
 - `server-kit/`: the BeamMP server in Docker with a web UI that installs the newest release's server zip (README.md
   there). The homelab runs it from a sparse clone of the fork.
+
+Left out in round 3 (2026-12-20), for now:
+- #1362 (standalone paths and driveways, opt-in): overlaps #1156's park paths, and its author tested it only without
+  #1156; both on would draw footways twice. Its driveways and lit-path lamps could be ported, exclusive of #1156.
+- #1453 (autodrive cruise offset): conflicts in 11 files; not detail work.
+- #1571 (snow and winter road sync): 23 hunks against upstream's reworked winter code; needs a careful port.
+
+Known failure added by the merges, not by a bug: test_vegetation's CellKeyTest pins upstream dev's default identity
+(the road fork's road facts version and a merged PR's forest key differ).
