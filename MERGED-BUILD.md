@@ -26,11 +26,16 @@ Everyone playing together in multiplayer needs this same build.
    former Soviet Union #1404, Chile #1633 (`BNE_CITY_PACKS`), Eastern European trees #1608.
 5. Detail and features: #494, #1154, #1381, #1640, #1671, #1673, #1715, #1757, #1758, #1764, #1781.
 6. Traffic: #1281, #1620 (off by default), #1769, #1776, #1480.
+7. #1780 (bridge collision during teleport), ported onto the road fork's readiness check (roads.readyAround's
+   decksOnly, core's _refreshTerrain), with its own tests.
+8. #1516 "Map ahead": the 8 of its 47 commits that stand alone (tree cells, traffic islands, town signs, rivers,
+   the block reach step). Its core scheduling (map data, trees and blocks built ahead in their own processes) conflicts
+   with upstream's newer earthd.py throughout and is not in.
 
 ## Left out, and why
 
 Superseded by the road fork's 3D solve (written for dev's grading, which the fork replaces): #997, #1375, #1502,
-#1524, #1538, #1765's grading commits.
+#1524, #1528, #1538, #1765's grading commits. #1779's markings commit builds on those #1765 base commits.
 
 Superseded by upstream's own later fix: #1257, #1277, #1286, #1394, #1479, #1560. #1605: upstream took a reduced
 version and parked the landing part after review.
@@ -40,9 +45,9 @@ No effect on play (tools only): #1313, #1523. #1388: replaced by its split, #162
 Not taken: #1449 (Hong Kong road heights: rewrites code the road fork replaced), #1615 (replaces upstream's 3dmr
 bridge plumbing).
 
-Queued (need a hand port; most conflict with the road fork or with upstream's newer code): #1362, #1423, #1424,
-#1425, #1485, #1492, #1512, #1516 (Map ahead), #1556, #1779 (road markings), #1780, and not yet tried: #1129,
-#1130, #1156, #1177, #1247, #1392, #1438, #1453, #1483, #1509, #1510, #1528, #1571, #1663, #1669.
+Queued (need a hand port; most conflict with the road fork or with upstream's newer code): #1129, #1362, #1423,
+#1424, #1425, #1485, #1492, #1512, #1516's core, #1556, #1669, and not yet tried: #1130, #1156, #1177, #1247, #1392,
+#1438, #1453, #1483, #1509, #1510, #1571, #1663.
 
 Upstream already merged parts of these in slices, so their open heads are not merged raw: #1214, #1232, #1249,
 #1328, #1484, #1545, #1566, #1574, #1588, #1607, #1612, #1613, #1625, #1635, #1693, #1713, #1714.
@@ -52,3 +57,21 @@ Upstream already merged parts of these in slices, so their open heads are not me
 `python tools/build_native.py` (release; `--fast` for a quicker development build). Rust 1.100 and Visual Studio
 2022 are installed on this PC. earthfast VERSION and fast.MIN_VERSION are 706 (one above dev's 703 and the fork's
 705); a merged PR's own kernel number stays below it.
+
+## Fixes made in this build after merging
+
+Found by the test suite and pyflakes: an undefined name in #1595's sidewalk sides (every road specs build failed); a
+typo in #1469's round shield; #1542's German states missing from the accepted imagery names; #1715's lake-ice
+material dropped when the far-tile material file is written; #1404's balcony and loggia shapes named so the engine
+never drew them; #1154's PNG textures (made DDS) and its new picnic columns (older files, the batched read and the row
+cache lost them); the city packs' materials no longer last in the list; the road processes' and earthd's
+geotile keys made the same way; upstream's building archives skipped (#1446's columns).
+
+## Tests on this PC
+
+The simulated drive (test_integration_drive) passes, and all 205 Lua test modules. Server modules that still fail:
+the ones that already failed on the road-fork base here (Windows-only tests, timeouts on this laptop, the fork's
+unfinished grading and road-law tests), #1778's and #1595's tests written for dev's grading, test_cisbuildings's
+baked-data check (it needs a commit only its author has), test_determinism (#1179's and #1154's maths are not the
+cross-platform kind; every player on Windows builds alike), and one Hong Kong / France fixture interplay
+(test_hkbuildings).
