@@ -649,3 +649,8 @@ support library is itself covered by the above license.
   ODbL-1.0; the JSON header records its snapshot timestamp and source hash.
 - The generated number textures reuse Roadgeek 2014 Series EEM 3.1 (MIT);
   the font notice is retained in `server/data/shields/Roadgeek-LICENSE.txt`.
+## Generic cropland crops
+
+- The three corn-like crop meshes and their texture-free material are original procedural assets
+  under the repository MIT licence. `tools/make_crop_asset.py` reproduces them without game files
+  or third-party models.

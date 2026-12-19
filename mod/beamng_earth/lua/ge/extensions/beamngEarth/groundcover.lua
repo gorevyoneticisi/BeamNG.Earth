@@ -53,6 +53,8 @@ M.SOURCES = {
             items = HIROCHI .. 'main/MissionGroup/vegetation/terrain_forest_floor/items.level.json' },
   jri = { materials = JRI .. 'art/shapes/groundcover/main.materials.json',
             items = JRI .. 'main/MissionGroup/Level_objects/vegetation/items.level.json' },
+  crops = { materials = '/art/shapes/crops/main.materials.json',
+            items = '/art/shapes/crops/items.level.json' },
 }
 -- stock GroundCover (source, src name) -> our layer, element share; `name` (default src) names our
 -- object, for a stock definition used on two layers; `fields` override stock fields. The shares keep
@@ -71,7 +73,7 @@ M.DEFS = {
   { source = 'hirochi', src = 'long_grass_distant', name = 'long_grass_distant_scrub', layer = 'bngEarthGroundDusty', share = 0.05,
     fields = LONG_NEAR },
   -- (2026-11-16, server/surface.py FOREST / DRYGRASS: tree cover had the grass layer and its full carpet) forest floor:
-  -- sparse short grass between the trunks; arid grassland: mostly West Coast USA's dry grass. Crop soil and sand: none.
+  -- sparse short grass between the trunks; arid grassland: mostly West Coast USA's dry grass. Crop soil and sand: no stock grass.
   { source = 'hirochi', src = 'small_grass_close', name = 'small_grass_close_forest', layer = 'bngEarthGroundForest', share = 0.08 },
   { source = 'wcusa', src = 'grass_dry_1', name = 'grass_dry_1_dry', layer = 'bngEarthGroundDryGrass', share = 0.2 },
   { source = 'hirochi', src = 'small_grass_close', name = 'small_grass_close_dry', layer = 'bngEarthGroundDryGrass', share = 0.06 },
@@ -81,6 +83,8 @@ M.DEFS = {
   { source = 'jri', src = 'Forest_bushes', layer = 'bngEarthGroundBush', share = 0.06 },
   { source = 'jri', src = 'Forest_bushes2', layer = 'bngEarthGroundBush', share = 0.12 },
   { source = 'hirochi_floor', src = 'fern1', layer = 'bngEarthGroundBush', share = 0.08 },
+  -- Special crops retain their original crop-soil layer; this carrier is generic cropland only.
+  { source = 'crops', src = 'corn_like_crop', layer = 'bngEarthGroundGenericCrop', share = 1 },
 }
 -- The bush floor's layer: its definitions are read only once a block lists it (New Zealand's tree cover alone), and one
 -- that cannot be made leaves the rest of the ground cover as it is.
@@ -102,6 +106,7 @@ M.distance = 1.0
 M.snow = 1.0
 local dormancy = 0
 M.RADIUS_FIELDS = { radius = true, dissolveRadius = true }
+M.RADIUS_FIELDS = { radius = true, dissolveRadius = true, shapeCullRadius = true }
 
 local created = {}        -- object names we made
 local layered = false     -- a block with surface layers was loaded this level (objects can exist)
