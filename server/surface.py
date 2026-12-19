@@ -1643,8 +1643,15 @@ def write_masks(idx, out_dir, stem, south_first=False):
     if south_first:
         idx = idx[::-1]
     names = mask_names(stem)
-    if not (idx == BUSH).any():
-        names = names[:BUSH]
+    # (the trailing optional layers left off where no sample has them, so the masks stay MATERIALS' prefix
+    # (message_materials): PR #1510's GENERIC_CROP after BUSH; a crop block outside New Zealand writes an empty bush
+    # mask rather than lose its crop one, a block with neither the 20 masks of before)
+    n = len(names)
+    if not (idx == GENERIC_CROP).any():
+        n = GENERIC_CROP
+        if not (idx == BUSH).any():
+            n = BUSH
+    names = names[:n]
     for i, name in enumerate(names):
         path = os.path.join(out_dir, name)
         with staging.staged_write(path) as tmp:
