@@ -656,7 +656,7 @@ class StructureTest(unittest.TestCase):
                 self.assertNotIn(name, text, f"{f}: {name}")
 
     def test_build_roads_geo_notes_as_dev(self):
-        fn = _function("earthd.py", "build_roads_geo", cls="Server")
+        fn = _function("earthd.py", "_build_roads_geo", cls="Server")   # (#1516's rush split the body off build_roads_geo)
         self.assertNotIn("picnic", ast.unparse(fn), "build_roads_geo knows nothing of picnics")
         want = ast.dump(ast.parse("content and late is not None", mode="eval").body)
         notes = []

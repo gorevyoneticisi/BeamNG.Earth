@@ -299,8 +299,9 @@ class NewZealandBushTest(unittest.TestCase):
         self.assertEqual(sorted(np.unique(idx).tolist()), [sf.GRASS, sf.BUSH])
         with tempfile.TemporaryDirectory() as d:
             names = sf.write_masks(idx, d, "hm_1_0_0")
-            self.assertEqual(names, sf.mask_names("hm_1_0_0"))
-            self.assertEqual(len(names), len(sf.MATERIALS))
+            # (BeamNG.Earth-Merged: no generic crop here, so no crop mask: the masks up to the bush's)
+            self.assertEqual(names, sf.mask_names("hm_1_0_0")[:sf.GENERIC_CROP])
+            self.assertEqual(len(names), sf.GENERIC_CROP)
             bush = np.array(Image.open(os.path.join(d, names[sf.BUSH])))
             self.assertTrue(((bush == 255) == (idx == sf.BUSH)).all())
             _, used = sf.write_ter(d, "t.ter", np.zeros((n, n), np.uint16), idx)
