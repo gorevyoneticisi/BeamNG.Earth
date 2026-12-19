@@ -1690,6 +1690,8 @@ do -- New Zealand's trees are trees: their saplings under TREE_SOLID_MIN_M pass 
   end
   T.check(count() == 2 and sap and tall and sap.fields.collidable == '0' and tall.fields.collidable == '1',
     'update: the 3.5 m nz_pine in collision range passes through, the 13 m one collides')
+end
+
 do -- The wire groups are zero-based; an eastern row must actually create a custom Forest type.
   trees.clear()
   trees.onRows(1,'0_0',{{0,30,30,0,0,1,18,.2}},{'east_oak'})

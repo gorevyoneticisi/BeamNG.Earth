@@ -931,6 +931,8 @@ do
  f:step(2)
  T.check(recoveries==0 and f.gps.noProgressReplans==retries+1,'a later genuine stall starts with a retry after the hold')
  spawn,quatFromDir,log=oldSpawn,oldQuat,oldLog
+end
+
 -- A road route is useful for planning even in flight, but falling away from
 -- that route in the air must not keep consuming the shared provider quota.
 do
