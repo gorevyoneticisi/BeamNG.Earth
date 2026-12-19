@@ -89,3 +89,16 @@ unfinished grading and road-law tests), #1778's and #1595's tests written for de
 baked-data check (it needs a commit only its author has), test_determinism (#1179's and #1154's maths are not the
 cross-platform kind; every player on Windows builds alike), and one Hong Kong / France fixture interplay
 (test_hkbuildings).
+
+## Releases, the fork and the server kit
+
+- Public fork: https://github.com/gorevyoneticisi/BeamNG.Earth (branch `merged`, the default). VERSION is
+  `1.11.4-beta.<n>` with `merged.<n>` counting this build's releases (semver: it sorts above 1.11.4-beta and its dev
+  builds, so the update check does not offer upstream's).
+- The packaged app's update check, the BeamMP "install the app" link, the in-game update notice and bug reports point
+  to the fork (`updates.REPO`); data sources stay upstream.
+- A release has two assets: `BeamNG.Earth-<version>.exe` (tools/build_app.py; PyInstaller 6.22.3 with the
+  bootloader built by tools/build_bootloader.py) and `BeamNG.Earth-BeamMP-Server-<version>.zip`
+  (tools/package.py --beammp). Build both from the tagged commit with the release earthfast build installed.
+- `server-kit/`: the BeamMP server in Docker with a web UI that installs the newest release's server zip (README.md
+  there). The homelab runs it from a sparse clone of the fork.
