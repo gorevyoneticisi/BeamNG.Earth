@@ -1111,7 +1111,8 @@ local function forest(t)
     f = newForest()
   end
   t.forestId = f:getID()
-  f:setHidden(t.onVisible and not t.visible or false)
+  if t.onVisible then f:setHidden(not t.visible) end    -- (a mapped hedge waits hidden for its handoff; the
+                                                       -- other tiles' forests keep the pool's own visibility)
   return f
 end
 
@@ -2870,7 +2871,7 @@ local function beginHedges(key, rows, onVisible)
   local old = tiles[key]
   if old then
     showHedge(old, false)
-    old.drop = true
+    old.drop, dirty, retirePending = true, true, true     -- (retired as dropKey's are)
     retiredHedges = retiredHedges + 1
     local retired = key .. ':retiredHedge' .. retiredHedges
     setTile(key, nil)
@@ -2905,8 +2906,8 @@ function M.onGeoHedges(tileKey, gkey, rows, groups, frame, pivot, a, onVisible)
   bindHedges(key, onVisible)
 end
 local updateRows = M.update
-function M.update(anchorId, player, view, frameMs)
-  updateRows(anchorId, player, view, frameMs)
+function M.update(...)      -- (every argument passed on: upstream's fill and cover flags pace the new shapes)
+  updateRows(...)
   for key, t in pairs(hedgeTiles) do
     if tiles[key] ~= t then hedgeTiles[key] = nil else
       local complete = t.n > 0 and not t.pending and not t.drop
