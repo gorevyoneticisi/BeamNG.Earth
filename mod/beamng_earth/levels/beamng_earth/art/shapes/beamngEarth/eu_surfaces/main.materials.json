@@ -243,7 +243,7 @@
     "persistentId": "9bcf92fc-5c35-55a7-85e3-e5a106b0d1d9",
     "Stages": [
       {
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/eu_surfaces/footway.color.png",
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/eu_surfaces/footway.color.dds",
         "baseColorFactor": [
           0.86,
           0.47,
