@@ -44,6 +44,7 @@ import norway_sr16
 import pacer
 import revisit
 import staging
+import walkways
 
 log = logging.getLogger("earthd.vegetation")
 
@@ -66,6 +67,11 @@ VERSION = 36          #(the cached cells hold their groups: 14 for the regional 
                       # process built first, and the key holds germanroads.VERSION (its specs clear the trees), tq410;
                       # 34: New Zealand's own mix of trees and bushes, nz_groups; 35: NZ keeps a forest's leaf type,
                       # _leaf_typed; 36: fewer untyped conifers in predominantly deciduous woods)
+                      # with BNE_PARKS on (default) the cells live in "v<VERSION>+parks": none on park paths and the calm
+                      # park understory, walkways.py (a suffix, so a bump of the number stays the owner's of the number))
+PARKS_KEY = "+parks"           # the cache folder's suffix while BNE_PARKS is on (v<VERSION>+parks)
+PARK_LAND = ("park", "garden", "village_green", "cemetery", "recreation_ground")   # land_use classes: a tended lawn
+PARK_BUSH_KEEP = 0.2           # of the scattered bushes (and the thicket) left inside such a polygon
 TREE_MIN_M = 3.0
 # The canopy raster, the scatter grids and the crown radii are in Web Mercator units (EPSG:3857: a metre there is
 # cos(lat) metres on the ground) and were tuned by eye at mid latitudes. Past them the same pixel counts covered less
@@ -504,7 +510,7 @@ class Vegetation:
         self.md = md
         self.dem = None                 # (set by the server: rocks on bare ground by slope, ROCK_SLOPE)
         self.surface = self.widths = None   # (set by the server: the roads' drawn widths, roads.road_specs)
-        self.dir = os.path.join(cache_dir, "vegetation", f"v{VERSION}") if cache_dir else None
+        self.dir = os.path.join(cache_dir, "vegetation", f"v{VERSION}{PARKS_KEY if walkways.ON else ''}") if cache_dir else None
         fetcher = getattr(md, "fetcher", None)
         self._sr16 = norway_sr16.Source(fetcher, cache_dir) if norway_sr16.ON and fetcher is not None else None
         self._mem = OrderedDict()       # (folder, x, y) -> Items (_folder: the inputs' key)
@@ -982,6 +988,7 @@ class Vegetation:
         paved = np.zeros(h.shape, bool)
         orchard = np.zeros(h.shape, bool)
         vines = np.zeros(h.shape, bool)
+        park = np.zeros(h.shape, bool)
         lu = None
         try:
             cl = self.md.cell((mapcells.ZOOM, x, y), layers=("land_use", "infrastructure"))
@@ -995,6 +1002,8 @@ class Vegetation:
                 lclass = lu.attrs["class"].astype(str)
                 _mask_polys(lu, orchard, chm, 0.0, select=lclass == "orchard")
                 _mask_polys(lu, vines, chm, 0.0, select=lclass == "vineyard")
+                if walkways.ON:
+                    _mask_polys(lu, park, chm, 0.0, select=np.isin(lclass, PARK_LAND))
         except Exception as e:                  # not at hand: scattered as before (the cell not kept)
             log.debug("vegetation: land use of %s: %s", (x, y), e)
             self._short()
@@ -1012,8 +1021,8 @@ class Vegetation:
             got = natural.ground_codes([own_land])
             if got:
                 nat_ground = natural.code_raster(got, h.shape, (chm.x0, chm.y0, chm.dx, chm.dy))
-        scatter = self._scatter(cd, lc, blocked | paved | orchard | vines, chm, hs, nat_ground)
-        edge = self._edge(cd, lc, blocked | orchard | vines, road, chm, hs)
+        scatter = self._scatter(cd, lc, blocked | paved | orchard | vines, chm, hs, nat_ground, calm=park)
+        edge = self._edge(cd, lc, blocked | orchard | vines | park, road, chm, hs)
         bounds = (lon0, lat0, lon1, lat1)
         planted = orchard_items(lu, chm, blocked, bounds)
         hedges = farm_foliage(lu, chm, blocked, bounds)
@@ -1300,10 +1309,11 @@ class Vegetation:
             self._short()
             return None
 
-    def _scatter(self, cd, lc, blocked, chm, hs, nat=None):
+    def _scatter(self, cd, lc, blocked, chm, hs, nat=None, calm=None):
         """Bushes and rocks on a hashed SCATTER_CELL_M grid over shrubland, grass and bare ground. nat: the mapped
         ground's codes on the CHM grid (natural.GROUND_*; None: none): no bush or rock on mapped sand or ice, mapped
-        bare rock and scree as bare ground where the land cover is sparse (bare, shrubs, moss)."""
+        bare rock and scree as bare ground where the land cover is sparse (bare, shrubs, moss). calm (CHM-grid mask: a
+        park, a garden, a cemetery): only PARK_BUSH_KEEP of them stay there."""
         if lc is None:
             return _empty()
         lon0, lat0, lon1, lat1 = cd.bounds
@@ -1347,6 +1357,10 @@ class Vegetation:
             ok &= ~np.isin(code, (natural.GROUND_SANDY, natural.GROUND_ICE))
         free = np.zeros(len(px), bool)
         free[ok] = ~blocked[r_[ok], c_[ok]] & ((hs[r_[ok], c_[ok]] < BUSH_MIN_M) | (cls[ok] == UNDERSTORY))
+        if calm is not None and calm.any():
+            tame = np.zeros(len(px), bool)
+            tame[ok] = calm[r_[ok], c_[ok]]
+            free &= ~tame | (_hash01(GI, GJ, 21) < PARK_BUSH_KEEP)
         # bare land in a town is a square, a lot or a building site, not a rock field (desert rocks stood on
         # Mexico City's Zocalo, 2026-10-15): none where built-up land is around (2 of 4 points BUILT_NEAR_M away)
         bare = np.flatnonzero(free & (cls == WC["bare"]))
@@ -2321,7 +2335,10 @@ def _road_segs(f, shape, chm, clear=ROAD_CLEAR_M, specs=None, walks=False, margi
     cls = f.attrs.get("class", np.full(len(f.kind), "", object))
     fast.require(63, "road_segments")
     sel = [i for i in np.flatnonzero(f.kind == 2) if str(cls[i]) not in PATH_CLASSES]
-    if not sel:
+    # park alleys, footpaths and cycleways (walkways.py): no tree or bush on them; the street trees (walks False)
+    # still stand in the sidewalk
+    wrows, whw = walkways.corridor(f) if walks else (np.zeros(0, np.int64), np.zeros(0))
+    if not sel and not len(wrows):
         return None
     sp = specs(f) if specs is not None else [None] * len(f.kind)
     import roads as roadsmod
@@ -2337,6 +2354,9 @@ def _road_segs(f, shape, chm, clear=ROAD_CLEAR_M, specs=None, walks=False, margi
         return max(m, racedig.PROP_CLEAR_M) if racedig.ON and c == "raceway" else m
     hw_m = np.array([max(ROAD_HALF_WIDTH_M.get(str(cls[i]), ROAD_HALF_DEFAULT_M), drawn(sp[i]))
                      + margin(str(cls[i])) for i in sel], np.float64)
+    if len(wrows):
+        sel = list(sel) + [int(i) for i in wrows]
+        hw_m = np.concatenate([hw_m, whw])
     # every ring's segments on the CHM grid, its half width in grid pixels (a 3857 metre is 1 / cos(lat) of a ground
     # metre), rings off the grid left out (earthfast road_segments, 2026-10-23: the per-ring Python loop it
     # replaced gave the same segments); then the distances and the nearest road's push, without the GIL
