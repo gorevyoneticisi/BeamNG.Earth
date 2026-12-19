@@ -671,6 +671,10 @@ base), teddante (two merged fixes), Deniall (the macOS CrossOver guide) and Icoo
 
 ### Fixed
 - Distant terrain tiles no longer stay hidden when an origin rebase interrupts a queued global tile swap.
+## Unreleased
+
+- Road GPS keeps a planned route in flight without repeatedly asking for a new one. If the provider's daily quota is
+  exhausted, the map gives the reset time and waits until then to request another road route.
 
 ## 1.10.1 beta (2026-11-15)
 
