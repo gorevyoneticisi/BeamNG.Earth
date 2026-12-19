@@ -205,18 +205,21 @@ class BuilderTest(unittest.TestCase):
         from lxml import etree
         self.assertIsNone(self.B.row(etree.fromstring(self.gml("30")), 3301, False))
 
-    def built(self, root, rows, dest):
+    def built(self, root, rows, dest, mark=True):
         """Shards built into dest from a state's rows [(x, y, roofType, height, ridge degrees or "")] in EPSG:25832
-        (ZONE32 standing in for pyproj's)."""
+        (ZONE32 standing in for pyproj's), a complete import of this IMPORTER revision (mark False: one without its
+        .complete mark)."""
         import csv, gzip, os
         os.makedirs(os.path.join(root, "out"), exist_ok=True)
-        with gzip.open(os.path.join(root, "out", "XX.csv.gz"), "wt", newline="") as f:
-            w = csv.writer(f)
-            for x, y, code, h, az in rows:
-                w.writerow([x, y, 25832, 120.0, code, h, 300.0, 305.0, 308.0, az, 0])
         old, self.B.ROOT = self.B.ROOT, root
         grid, self.B.to_wgs84 = self.B.to_wgs84, lambda epsg: ZONE32
         try:
+            with gzip.open(self.B.out_path("XX", "csv.gz"), "wt", newline="") as f:
+                w = csv.writer(f)
+                for x, y, code, h, az in rows:
+                    w.writerow([x, y, 25832, 120.0, code, h, 300.0, 305.0, 308.0, az, 0])
+            if mark:
+                open(self.B.out_path("XX", "complete"), "w").close()
             self.B.build(dest, ["XX"])
         finally:
             self.B.ROOT, self.B.to_wgs84 = old, grid
@@ -233,7 +236,75 @@ class BuilderTest(unittest.TestCase):
             dest = os.path.join(root, "lod2", "r7")
             self.built(root, rows, dest)
             with open(os.path.join(dest, "manifest.json"), encoding="utf-8") as fh:
-                self.assertEqual(json.load(fh)["rev"], 7)
+                m = json.load(fh)
+            self.assertEqual((m["rev"], m["importer"]), (7, self.B.IMPORTER))
+
+    def test_shards_only_from_a_complete_import_of_this_revision(self):
+        """fetch classifies while it turns a tile into rows and skips the tiles in its .done log: a resumed or repeated
+        import kept the old classification, or mixed old and new rows (the maintainer's review of PR #1578,
+        2026-12-01). The rows of another revision (HE.csv.gz, revision 1) and an import without its .complete mark
+        build nothing."""
+        import csv, gzip, os, tempfile
+        row = [500000.0, 5300000.0, 25832, 120.0, "3100", 9.0, 300.0, 305.0, 308.0, 0, 0]
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "out"))
+            with gzip.open(os.path.join(root, "out", "XX.csv.gz"), "wt", newline="") as f:
+                csv.writer(f).writerow(row)                     # (revision 1's rows)
+            old, self.B.ROOT = self.B.ROOT, root
+            try:
+                with self.assertRaises(SystemExit):
+                    self.B.build(os.path.join(root, "lod2", "r2"), ["XX"])
+            finally:
+                self.B.ROOT = old
+            with self.assertRaises(SystemExit):
+                self.built(root, [(500000.0, 5300000.0, "3100", 9.0, 0)], os.path.join(root, "lod2", "r2"), mark=False)
+            self.assertFalse(os.path.exists(os.path.join(root, "lod2", "r2")))
+            self.assertEqual(len(self.built(root, [(500000.0, 5300000.0, "3100", 9.0, 0)],
+                                            os.path.join(root, "lod2", "r2"))), 1)
+
+    def test_fetch_resumes_only_its_own_revision_and_marks_it_complete(self):
+        """A .done log of another revision is not this one's: every tile is fetched again into this revision's rows;
+        a run with a failed tile leaves no .complete mark, the run that does the rest writes it."""
+        import os, tempfile
+        from types import SimpleNamespace
+        from unittest import mock
+
+        class Pool:
+            def __init__(self, *a, **k):
+                pass
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def imap_unordered(self, f, jobs):
+                return map(f, jobs)
+
+        fail = {"b"}
+
+        def work(job):
+            name = job[0]
+            if name in fail:
+                return name, None, 0, "http 500"
+            import gzip
+            return name, gzip.compress(f"{name},0\n".encode()), 1, 1
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "out"))
+            with open(os.path.join(root, "out", "XX.done"), "w") as f:
+                f.write("a\nb\n")                             # (revision 1's log)
+            with mock.patch.object(self.B, "ROOT", root), mock.patch.object(self.B, "TMP", root), \
+                    mock.patch.object(self.B, "mp", SimpleNamespace(Pool=Pool)), \
+                    mock.patch.object(self.B, "jobs", lambda state: [("a", "u"), ("b", "u")]), \
+                    mock.patch.object(self.B, "work", work):
+                self.B.fetch("XX")
+                self.assertFalse(self.B.complete("XX"))
+                self.assertEqual([r[0] for r in self.B.rows("XX")], ["a"])
+                fail.clear()
+                self.B.fetch("XX")
+                self.assertTrue(self.B.complete("XX"))
+                self.assertEqual([r[0] for r in self.B.rows("XX")], ["a", "b"])   # (a not fetched again)
 
     def test_the_shards_keep_each_roofs_ridge(self):
         """The rows had the ridge from the start, the shards left it out: every roof's ridge then followed its
@@ -312,6 +383,69 @@ class BuilderTest(unittest.TestCase):
             want = 90.0 + (math.degrees(math.atan(math.tan(math.radians(lon - lon0)) * math.sin(math.radians(lat))))
                            if lon0 is not None else 0.0)
             self.assertEqual(got.tolist(), [round(want), self.B.NO_RIDGE], epsg)
+
+    def german(self, code, roof_faces):
+        """An AdV building (a LoD2 tile of a German state): typed surfaces, easting first, its own roofType."""
+        e0, n0 = 400000.0, 5297000.0
+
+        def surface(kind, rings):
+            return "".join(
+                f"<bldg:boundedBy><bldg:{kind}><bldg:lod2MultiSurface><gml:MultiSurface><gml:surfaceMember>"
+                "<gml:Polygon><gml:exterior><gml:LinearRing><gml:posList>"
+                + " ".join(f"{e0 + x} {n0 + y} {z + 300}" for x, y, z in r + [r[0]])
+                + "</gml:posList></gml:LinearRing></gml:exterior></gml:Polygon></gml:surfaceMember></gml:MultiSurface>"
+                f"</bldg:lod2MultiSurface></bldg:{kind}></bldg:boundedBy>" for r in rings)
+        return (f'<bldg:Building xmlns:bldg="http://www.opengis.net/citygml/building/2.0" '
+                f'xmlns:gml="http://www.opengis.net/gml"><bldg:roofType>{code}</bldg:roofType>'
+                f'<bldg:measuredHeight uom="m">9.0</bldg:measuredHeight>'
+                + surface("GroundSurface", [[(0, 0, 0), (0, 8, 0), (10, 8, 0), (10, 0, 0)]])
+                + surface("RoofSurface", roof_faces) + "</bldg:Building>")
+
+    @unittest.skipUnless(HAS_LXML, "reading a model needs lxml")
+    def test_a_mixed_or_other_roof_type_gets_its_shape_from_the_faces(self):
+        """roofType 5000 (mixed) and 9999 (other) name no shape: the game drew a predicted roof (flat on a large
+        building) where the faces show a plain gable (2026-11-27: 640 of 826 "mixed" roofs on four LGL tiles)."""
+        from lxml import etree
+        gable = [[(x, y, z + 6) for x, y, z in r] for r in gabled()]
+        for code in ("5000", "9999"):
+            r = self.B.row(etree.fromstring(self.german(code, gable)), 25832, False)
+            self.assertEqual(r["roof"], str(C.GABLED), code)
+            self.assertAlmostEqual(r["zt"] - r["zr"], 3.0, 2)
+        r = self.B.row(etree.fromstring(self.german("3200", gable)), 25832, False)
+        self.assertEqual(r["roof"], "3200")                 # (a shape the model names stays the model's)
+
+    @unittest.skipUnless(HAS_LXML, "reading a model needs lxml")
+    def test_a_mixed_roof_the_faces_say_nothing_clear_about_stays_mixed(self):
+        from lxml import etree
+        upright = [[(0, 0, 6), (10, 0, 6), (10, 0, 9)]]     # (upright only: no shape)
+        r = self.B.row(etree.fromstring(self.german("5000", upright)), 25832, False)
+        self.assertEqual(r["roof"], "5000")
+        self.assertAlmostEqual(r["zt"] - r["zr"], 3.0, 2)  # (its roof height as before: the faces' span)
+
+    @unittest.skipUnless(HAS_LXML, "reading a model needs lxml")
+    def test_a_shapeless_roof_with_one_level_face_stays_shapeless(self):
+        """A 9999 block with one level roof face is not a measured flat roof (2026-11-27: 95 % of them have a
+        whole-metre height; a house drawn with its predicted gable turned flat): it keeps its code."""
+        from lxml import etree
+        level = [[(0, 0, 9), (0, 8, 9), (10, 8, 9), (10, 0, 9)]]
+        for code in ("5000", "9999"):
+            r = self.B.row(etree.fromstring(self.german(code, level)), 25832, False)
+            self.assertEqual(r["roof"], code)
+            self.assertAlmostEqual(r["zt"] - r["zr"], 0.0, 2)
+        r = self.B.row(etree.fromstring(self.german("", level)), 25832, False)
+        self.assertEqual(r["roof"], str(C.FLAT))            # (no roofType at all: the faces still say flat)
+
+    @unittest.skipUnless(HAS_LXML, "reading a model needs lxml")
+    def test_validate_leaves_the_models_shapeless_codes_be(self):
+        from lxml import etree
+        gable = [[(x, y, z + 6) for x, y, z in r] for r in gabled()]
+        self.B.BLIND = True
+        try:
+            r = self.B.row(etree.fromstring(self.german("5000", gable)), 25832, False)
+        finally:
+            self.B.BLIND = False
+        self.assertEqual(r["roof"], "5000")
+        self.assertEqual(r["blind"], C.GABLED)
 
     def test_a_point_inside_a_u_shaped_footprint(self):
         u = np.array([(0, 0), (30, 0), (30, 20), (20, 20), (20, 5), (10, 5), (10, 20), (0, 20)], float)
