@@ -899,6 +899,35 @@ def material_json(palette_vfs):
         "persistentId": "6f1c2a3e-4b5d-4e6f-8a9b-0c1d2e3f4a5b",
         "Stages": [{"baseColorMap": palette_vfs, "metallicFactor": 0, "roughnessFactor": 1}, {}, {}, {}],
         "castShadows": False,       # (PR #41; the far tiles lie beyond the shadow distance: no change measured)
+    },
+        # (PR #1715: a frozen high lake's surface, written into the same file; stock ice textures from the game)
+        "bngEarthLakeIce": {
+        "name": "bngEarthLakeIce",
+        "mapTo": "bngEarthLakeIce",
+        "class": "Material",
+        "version": 1.5,
+        "persistentId": "b9d4c1f2-7e3a-4c8b-9f12-5a6e7c8d9b01",
+        "Stages": [
+            {
+                "baseColorFactor": [
+                    0.95,
+                    0.98,
+                    1,
+                    1
+                ],
+                "baseColorMap": "/assets/materials/tileable/soil/m_gm_ice/t_gm_ice_b.color.dds",
+                "normalMap": "/assets/materials/tileable/soil/m_gm_ice/t_gm_ice_nm.normal.dds",
+                "normalMapStrength": 0.45,
+                "metallicFactor": 0,
+                "roughnessFactor": 0.45,
+                "roughnessMap": "/assets/materials/tileable/soil/m_gm_ice/t_gm_ice_r.data.dds"
+            },
+            {},
+            {},
+            {}
+        ],
+        "groundType": "ICE",
+        "castShadows": False
     }}
 
 

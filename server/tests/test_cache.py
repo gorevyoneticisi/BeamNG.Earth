@@ -727,7 +727,7 @@ class ThreadTest(Base):
         self.assertEqual(self._prune_modes(), [True, "compact", False], "begin and end balanced, after the compaction")
 
     def test_prune_leaves_background_mode_when_the_map_waits(self):
-        self.assertEqual(self._prune_modes((earthd.mapdatamod, "prune_mirror")), [True, False, "compact"],
+        self.assertEqual(self._prune_modes((earthd.cachemod, "prune_endpoint_namespaces")), [True, False, "compact"],
                          "the map's view waits for the compaction: normal priority from the next step on")
 
     def test_walk_soon_mid_walk_leaves_background_mode(self):

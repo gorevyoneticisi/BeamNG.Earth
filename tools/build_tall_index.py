@@ -68,12 +68,13 @@ B_SPEC = dict(cols=f"subtype, class, {_NAME}, {_SRC}, height, min_height, num_fl
               float=("height", "min_height", "num_floors", "num_floors_underground", "min_floor", "level",
                      "roof_height", "roof_direction"),
               bool=("is_underground", "has_parts"))
-P_SPEC = dict(cols=f"building_id, {_SRC}, height, min_height, num_floors, min_floor, roof_shape, "
-                   "roof_height, facade_color, roof_color, facade_material, roof_material, "
+P_SPEC = dict(cols=f"building_id, {_SRC}, height, min_height, num_floors, min_floor, level, is_underground, "
+                   "roof_shape, roof_height, facade_color, roof_color, facade_material, roof_material, "
                    "roof_direction, roof_orientation",
               text=("building_id", "src_dataset", "src_record", "roof_shape", "facade_color", "roof_color",
                     "facade_material", "roof_material", "roof_orientation"),
-              float=("height", "min_height", "num_floors", "min_floor", "roof_height", "roof_direction"))
+              float=("height", "min_height", "num_floors", "min_floor", "roof_height", "roof_direction", "level"),
+              bool=("is_underground",))     # (level, is_underground: overture.LAYERS' since PR #1446)
 
 
 def text_column(values):

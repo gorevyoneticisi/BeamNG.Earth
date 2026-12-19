@@ -244,7 +244,7 @@ class ServerPacksTest(unittest.TestCase):
         # a session folder that lost its marker, 2 days old; one of another program (no session name) stays
         nomark = self.session("20261113-113742-01cf", marker=False, age=2 * 86400)
         write(os.path.join(nomark, "far_1_x.json"), b"{}")
-        other = os.path.join(self.root, "maptiles")
+        other = os.path.join(self.root, "otherprogram")  # (not "maptiles": PR #1662 removes our own retired maptiles folder)
         os.makedirs(other)
         s = self.server(game=False)
         self.assertFalse(os.path.exists(gone), "a gone session's recorded pack")

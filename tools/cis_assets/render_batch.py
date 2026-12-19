@@ -1,4 +1,4 @@
-﻿"""Render all assembled building kits and changed material galleries."""
+"""Render all assembled building kits and changed material galleries."""
 import sys,subprocess
 from pathlib import Path
 sys.dont_write_bytecode=True

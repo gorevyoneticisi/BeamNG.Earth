@@ -1806,13 +1806,9 @@ def _md_versions(buildings=False):
     md = getattr(_st(), "md", None)     # (the server's own process too: _square_disk)
     if md is None:
         return None
-    if not buildings:
-        return md.versions()
-    import lod2roofs
-    import osmcolours
-    import osmyears
-    return dict(md.versions(), osmyears=osmyears.identity(md), osmcolours=osmcolours.identity(md),
-                lod2=lod2roofs.identity(md))     # (the measured roofs' shard revisions and builds, MapData.versions)
+    # (MapData.versions(buildings=True) adds the OSM years', colours' and measured roofs' identities itself: one
+    # source for the road processes' keys and earthd's geo_content_key, which reads it the same way)
+    return md.versions(buildings=bool(buildings))
 
 
 def _nyc_key(frame, box, cache_dir=None):

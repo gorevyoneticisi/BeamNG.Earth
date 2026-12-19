@@ -58,7 +58,9 @@ ARCHIVES = {
 # What the tiles hold: the source's output for their layers. Bump an archive's with any change of that output (the
 # columns, the query, the clipping, the tiles' decode: tests/test_bnwt.py ContentGuard): its archives are rebuilt, the
 # old ones not read
-CONTENT = {"base": 1, "transportation": 1, "buildings": 1, "places": 1}
+CONTENT = {"base": 1, "transportation": 1, "buildings": 2, "places": 1}   # (buildings 2, BeamNG.Earth-Merged: the
+# building parts' level / is_underground columns of PR #1446; upstream's c1 archives lack them, so no c2 archive is
+# found and the source is read)
 LAYERS = tuple(ly for v in ARCHIVES.values() for ly in v["layers"])
 ARCHIVE_OF = {ly: name for name, v in ARCHIVES.items() for ly in v["layers"]}
 BASE_URL = (os.environ.get("BNGE_BNWT_URL") or "").strip().rstrip("/")

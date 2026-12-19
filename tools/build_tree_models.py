@@ -12,7 +12,9 @@ import random
 import sys
 import uuid
 
-import numpy as np
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "server"))
+import npyguard  # noqa: E402,F401  (first: numpy's AVX-512 kernels held back before anything imports numpy)
+import numpy as np  # noqa: E402
 from PIL import Image, ImageFilter, ImageOps
 from build_rail_crossing_props import Mesh, write_dae
 

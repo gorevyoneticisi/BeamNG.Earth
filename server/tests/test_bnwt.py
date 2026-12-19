@@ -446,7 +446,7 @@ class ContentGuard(unittest.TestCase):
     # with the bundle and with it off are byte for byte the old code's bundled parts (test_bnwt_stac RealBundleOffTest,
     # run on real data); base stays at 1)
     FINGERPRINT = {("base", 1): "c03bdad4f5d28814", ("transportation", 1): "3d94e4d2261a7dd0",
-                   ("buildings", 1): "628fa00065e3eecd", ("places", 1): "21b3b00b2b99c951"}
+                   ("buildings", 1): "628fa00065e3eecd", ("buildings", 2): "cb314209f2e4f78d", ("places", 1): "21b3b00b2b99c951"}
 
     @staticmethod
     def fingerprint(name):

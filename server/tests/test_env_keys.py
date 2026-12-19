@@ -173,7 +173,8 @@ class EnvReadTest(unittest.TestCase):
 
     def test_on_only_switch(self):
         """BNE_MT_ENDPOINT, the one on-only name left: keyed only when on (one spelling for every on value)."""
-        self.assertEqual(revisit.ON_ONLY, ("BNE_MT_ENDPOINT",))
+        # (BeamNG.Earth-Merged: PR #1614's mapped footpaths and PR #1622's rock portals are on-only too)
+        self.assertEqual(revisit.ON_ONLY, ("BNE_MT_ENDPOINT", "BNE_MAPPED_FOOTPATHS", "BNE_NORWAY_ROCK_PORTALS"))
 
 # Every BNGE_* name the server (server/**/*.py but its tests), the native module (native/earthfast/src/**/*.rs) and
 # launcher.py read, as the terrain blocks' and chunks' base key (blockcache.env_key) treats it: KEYED (in the key: any
@@ -209,6 +210,10 @@ ENV_INVENTORY = {
     "BNGE_DUCKDB_THREADS": (ROUTE, "overture: DuckDB's threads per query"),
     "BNGE_EMERGENCY_TRIM": (ROUTE, "earthd: memory trimmed at an emergency"),
     "BNGE_FACTS_LOG": (ROUTE, "roads: a log line per cell's facts"),
+    # (BeamNG.Earth-Merged: the merged PRs' own reads; none changes a kept byte)
+    "BNGE_CACHE_WALK_BACKGROUND": (ROUTE, "cache: the start-up walk in Windows' background I/O mode (PR #1583)"),
+    "BNGE_HK_BUILDINGS_WAIT": (ROUTE, "hkbuildings: how long a cell waits for the Lands Department layer (PR #1466)"),
+    "BNGE_RANGE_MAP": (ROUTE, "rangeread: blocks shared between processes by a mapped file (PR #1221, memory)"),
     "BNGE_DEC_STATS": (ROUTE, "decisions (tq557 D3 S10): the archive's counters in the log at exit; records only"),
     "BNGE_DEC_NS": (KEYED, "revisit (tq557 D3 S7): earthd's archive namespace handed to its workers; keyed but "
                            "\"off\" keys as unset (blockcache._ENV_UNSET_AT): archive-off keys stay db446ba51's, "
@@ -421,7 +426,8 @@ IGNORED_UNREAD = {
 # session, whose keys are the start's own anyway; none of the others.
 NEW_ROUTE = frozenset({"BNGE_LIVE_LATE", "BNGE_LATE_PROCS", "BNGE_ROAD_SLOTS", "BNGE_BRIDGE_LANE", "BNGE_JOBTRACE",
                        "BNGE_JOBTRACE_RUN", "BNGE_SHORT_CLIMB", "BNGE_MAPDATA_MB", "BNGE_DEM_LEDGER_KEY",
-                       "BNGE_LOCKS_LOCAL", "BNGE_XPROC_LOCAL", "BNGE_XPROC_ROOT", "BNGE_DEC_STATS"})
+                       "BNGE_LOCKS_LOCAL", "BNGE_XPROC_LOCAL", "BNGE_XPROC_ROOT", "BNGE_DEC_STATS",
+                       "BNGE_CACHE_WALK_BACKGROUND", "BNGE_HK_BUILDINGS_WAIT", "BNGE_RANGE_MAP"})  # (BeamNG.Earth-Merged)
 # 1.11.0's _ENV_IGNORED (v1.11.0-beta, a335e9730), frozen: the rest of the set must stay exactly this.
 A335_IGNORED = frozenset({
     "BNGE_AHEAD_BATCH", "BNGE_BAKE_FETCH", "BNGE_BLOCKCACHE", "BNGE_BLOCKCACHE_MB", "BNGE_BLOCK_NOTE_LOG", "BNGE_BUDGET",
