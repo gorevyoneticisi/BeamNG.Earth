@@ -142,7 +142,7 @@ class GenericCropEligibilityTest(unittest.TestCase):
         self.assertEqual(sf.DIRT, 15)
         self.assertEqual(sf.CROP, 18)
         self.assertEqual(sf.SAND, 19)
-        self.assertEqual(sf.GENERIC_CROP, 20)
+        self.assertEqual(sf.GENERIC_CROP, 21)      # (BeamNG.Earth-Merged: after upstream's BUSH, 20)
         self.assertEqual(sf.MATERIALS[sf.CROP], ("bngEarthGroundCrop", "DIRT"))
         self.assertEqual(sf.MATERIALS[sf.GENERIC_CROP], ("bngEarthGroundGenericCrop", "DIRT"))
 

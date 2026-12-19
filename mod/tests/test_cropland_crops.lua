@@ -7,12 +7,12 @@ flushGroundCoverGrids = function() end
 
 local defs, lines = {}, {}
 local stockShares = { 0.25, 0.17, 0.05, 0.1, 0.15, 0.08, 0.05, 0.08, 0.2, 0.06 }
-T.check(#gc.DEFS == 11, 'generic cropland adds one definition')
+T.check(#gc.DEFS == 15, 'generic cropland adds one definition')   -- (BeamNG.Earth-Merged: 10 stock, upstream's 4 bush, 1 crop)
 for i, share in ipairs(stockShares) do
   T.check(gc.DEFS[i].share == share and gc.DEFS[i].source ~= 'crops',
     'existing vegetation keeps its population share ' .. i)
 end
-local cropRole = gc.DEFS[11]
+local cropRole = gc.DEFS[#gc.DEFS]     -- (the last definition: after upstream's bush ones in this build)
 T.check(cropRole.source == 'crops' and cropRole.src == 'corn_like_crop'
     and cropRole.layer == 'bngEarthGroundGenericCrop' and cropRole.share == 1,
   'generic crops bind only to their cropland carrier')

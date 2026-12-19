@@ -241,7 +241,7 @@ class NewZealandBushTest(unittest.TestCase):
     def test_appended_and_handled_like_the_forest_floor(self):
         """BUSH is a new index at the end (blockcache keeps blocks' index maps: the 20 before mean what they meant), and
         every land-cover rule that takes the forest floor takes the bush too."""
-        self.assertEqual(sf.BUSH, len(sf.MATERIALS) - 1)
+        self.assertEqual(sf.BUSH, len(sf.MATERIALS) - 2)     # (BeamNG.Earth-Merged: PR #1510's GENERIC_CROP after it)
         self.assertEqual(sf.BUSH, 20)
         for rule in (sf.VERGE_FROM, sf.SNOW_FROM, sf.FOLD_FROM):
             self.assertIn(sf.FOREST, rule)
