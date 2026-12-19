@@ -161,6 +161,7 @@ impl<'py> Sources<'py> {
                 ("nycmassing", "credited_near", "bld:nyc-3d"),
                 ("bdtopo", "credited_near", "bld:bdtopo-fr"),
                 ("hkbuildings", "credited_near", "bld:landsd-hk"),
+                ("citypackbuildings", "credited_near", "bld:citypack-openbuildings"),
                 ("roadz", "hk_credited_near", "roadz:hk"),
             ] {
                 if matches!(module, "bdtopo" | "hkbuildings") && attr(&md, module).is_none() {

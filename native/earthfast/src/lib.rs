@@ -254,6 +254,7 @@ mod demledger;  // tq334's session answer ledger (server/demledger.py): loopback
 mod paintlist;
 mod paintpar;
 mod nearcross;
+mod citypack;
 
 use std::cell::Cell;
 use numpy::{PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2, PyReadonlyArray3, IntoPyArray};
@@ -8179,6 +8180,7 @@ fn earthfast(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(nvdb_marks::nvdb99_next, m)?)?;
     m.add_function(wrap_pyfunction!(nvdb_marks::nvdb99_index, m)?)?;
     m.add_function(wrap_pyfunction!(nvdb_marks::nvdb99_match, m)?)?;
+    citypack::register(m)?;   // (PR #1633: the city packs' building kernels, citypack/)
     m.add("VERSION", 706)?;  // (706, BeamNG.Earth-Merged: upstream dev 703 (decslice.rs, dec_ways_*) + the drivability fork's 705, one number above both.  the fork 704 + dev 702 merge (demledger, species), one number above both; 704: gradebins' hrank2 is the highest rank of another road at the point, in any plan order (fork #776); 703: plan_merge without trim_side_mouths, its trim and reach arguments and its trimmed outputs gone, fork #775; 702: the fork 691 + the 701 merge; 701: the fork 690 + dev 700 merge; 700: jobtrace_*, tq384 stage 0; 699: roadtone green_cast, a tone row's 10th column (paved / concrete green-cast margin), tq340 (the integrator renumbers: m1refine-299, pr1528-review, pr1556-review also claim 699); 698: winter's far slot leases above the roads' 697, friday merge; 694: QP_FORMAT 11 landing knot bounds whatever the centre's credit, tq255; roads-worse-fix holds 693: the branch landing second renumbers above the other; 690: QP_FORMAT 10 landing_dig, tq252 (R2's profile_pin_field qtaper and the face-edge holds cut in tq259 r15, Codex r259m); 687: roadsys_end_digs, tq240 S1; 688: square.rs keep, SQ_FORMAT 3: a deck end at a tunnel's mouth keeps its ground; 689: keep_ends pass, dig_w = max(kept base, mouth), roadsys_pins_legacy kw, roadsys_end_digs removed, SQ_FORMAT 4)
     Ok(())
 }

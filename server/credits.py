@@ -127,6 +127,7 @@ FEATURES = {
     "bld:bdtopo-fr": "IGN BD TOPO",
     "bld:landsd-hk": "HK Gov LandsD (CSDI)",
     "bld:nyc-3d": "NYC 3-D Building Model (OTI)",
+    "bld:citypack-openbuildings": "Google Open Buildings 2.5D (CC BY 4.0)",   # (citypackbuildings.credited_near)
     "roadz:hk": "HK Gov TD and CEDD (DATA.GOV.HK, CSDI)",
     "air:ourairports": "OurAirports", "grav:egm2008": "NGA EGM2008", "climate:beck-kg": "Beck et al. (Koppen-Geiger)",
     # (PR #1545's species maps. The canopy uses the forest type map.)
@@ -153,6 +154,8 @@ LONG = {
     "bld:landsd-hk": "Building heights and storeys in Hong Kong: Building layer of the Lands Department, (c) "
                      "Government of the Hong Kong SAR, from the CSDI Portal, data changed",
     "bld:nyc-3d": "NYC Office of Technology and Innovation, 3-D Building Model (2014); NYC Building Footprints",
+    "bld:citypack-openbuildings": "Building floors: Google Open Buildings 2.5D Temporal, CC BY 4.0, "
+                                  "https://sites.research.google/gr/open-buildings/, data changed",
     "roof:lod2-de": "Roof shapes and heights: changed data from the German states' LoD2 building models: "
                     "Datenquelle: LGL, www.lgl-bw.de, dl-de/by-2-0; Bayerische Vermessungsverwaltung - "
                     "www.geodaten.bayern.de (CC BY 4.0); Geoportal Berlin (dl-de/zero-2.0); GeoBasis-DE / LGB "
