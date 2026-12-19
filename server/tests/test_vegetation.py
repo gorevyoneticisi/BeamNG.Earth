@@ -331,8 +331,11 @@ class ParkUnderstoryTest(unittest.TestCase):
         calm[:, :256] = True                              # the west half is a park
         part = self._scatter(calm)
         self.assertGreater(len(free), 500)
-        west = lambda it: int((it.lon < np.median(free.lon)).sum())
-        mid = float(np.median(free.lon))
+        chm = FakeMapData().cd.layers["canopy"]
+        # (the park's edge itself, CHM column 256: the bushes' median moved off it once the scatter grid was in ground
+        # metres at every latitude, upstream's _merc_k)
+        mid = float(veg._to4326(np.array([chm.x0 + 256 * chm.dx]), np.array([chm.y0]))[0][0])
+        west = lambda it: int((it.lon < mid).sum())
         self.assertAlmostEqual(west(part) / max(west(free), 1), veg.PARK_BUSH_KEEP, delta=0.06)
         self.assertEqual(int((part.lon >= mid).sum()), int((free.lon >= mid).sum()), "the east half is as before")
 
