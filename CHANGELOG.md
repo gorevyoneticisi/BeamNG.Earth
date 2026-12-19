@@ -155,6 +155,9 @@ Works with BeamNG.drive 0.40.6 (tested on 0.40.6.0.312033 with tools/compat_chec
 ### Fixed
 - **The `revisit` tile cache should stay closer to its size limit during long driving sessions.** Rotating a revisit pack now triggers a throttled, cross-process locked background prune instead of pruning only at server start, while protecting recently used packs, active writer heads, and pinned saved areas. Covered by server unit tests; not confirmed alone in the game yet.
 
+### Fixed
+- **Temporary worker scratch directories left behind in the session folder should be cleaned up automatically.** Ad-hoc geometry staging uses scoped temporary directories, and the server sweeps aged `.roadsg-*`, `.rskin-*`, `.late-*`, `late_scratch`, root `terrain*`, and retired `maptiles` remnants on startup and during long sessions without removing active files. Covered by server unit tests; not confirmed in the game yet.
+
 ## 1.11.2 beta (2026-12-06)
 
 **TLDR: which file do I need?**
