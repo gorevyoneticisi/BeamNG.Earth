@@ -89,7 +89,7 @@
   </library_geometries>
   <library_visual_scenes>
     <visual_scene id="Scene">
-      <node id="bne_cis_balc_kh_open_2" name="bne_cis_balc_kh_open_2" type="NODE">
+      <node id="bne_cis_balc_kh_open_2_L1" name="bne_cis_balc_kh_open_2_L1" type="NODE">
         <instance_geometry url="#bne_cis_balc_kh_open_2-g">
           <bind_material>
             <technique_common>

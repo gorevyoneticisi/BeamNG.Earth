@@ -32,5 +32,7 @@
   "beamngEarth.controls.airTrafficSounds.title": "即時空中交通：開啟或關閉飛機音效",
   "beamngEarth.controls.airTrafficSounds.desc": "開啟或關閉附近飛機的聲音（Ctrl+Alt+S）。",
   "beamngEarth.controls.airTrafficFollow.title": "即時空中交通：跟隨飛機或進入機艙",
-  "beamngEarth.controls.airTrafficFollow.desc": "按一次跟隨距畫面中央最近的飛機，再按一次進入機艙並可用滑鼠環顧，第三次恢復鏡頭（Ctrl+Alt+F）。"
+  "beamngEarth.controls.airTrafficFollow.desc": "按一次跟隨距畫面中央最近的飛機，再按一次進入機艙並可用滑鼠環顧，第三次恢復鏡頭（Ctrl+Alt+F）。",
+  "beamngEarth.controls.trafficStylesWindow.title": "BeamNG.Earth: traffic driver styles window",
+  "beamngEarth.controls.trafficStylesWindow.desc": "Shares of calm, normal and reckless traffic drivers, lanes, cameras, labels over the cars (Ctrl+Alt+D). While the styles are off it only says where to turn them on."
 }

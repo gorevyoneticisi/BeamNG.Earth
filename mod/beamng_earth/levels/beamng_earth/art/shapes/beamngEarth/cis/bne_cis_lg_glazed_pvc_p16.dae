@@ -109,7 +109,7 @@
   </library_geometries>
   <library_visual_scenes>
     <visual_scene id="Scene">
-      <node id="bne_cis_lg_glazed_pvc_p16" name="bne_cis_lg_glazed_pvc_p16" type="NODE">
+      <node id="bne_cis_lg_glazed_pvc_p16_L1" name="bne_cis_lg_glazed_pvc_p16_L1" type="NODE">
         <instance_geometry url="#bne_cis_lg_glazed_pvc_p16-g">
           <bind_material>
             <technique_common>

@@ -32,5 +32,7 @@
   "beamngEarth.controls.airTrafficSounds.title": "Live air traffic: aircraft sounds on / off",
   "beamngEarth.controls.airTrafficSounds.desc": "Turns the sounds of nearby aircraft on or off (Ctrl+Alt+S).",
   "beamngEarth.controls.airTrafficFollow.title": "Live air traffic: follow an aircraft / sit inside it",
-  "beamngEarth.controls.airTrafficFollow.desc": "Once: the camera follows the aircraft nearest the middle of the screen. Again: sit inside it and look around with the mouse. A third time: the camera back (Ctrl+Alt+F)."
+  "beamngEarth.controls.airTrafficFollow.desc": "Once: the camera follows the aircraft nearest the middle of the screen. Again: sit inside it and look around with the mouse. A third time: the camera back (Ctrl+Alt+F).",
+  "beamngEarth.controls.trafficStylesWindow.title": "BeamNG.Earth: traffic driver styles window",
+  "beamngEarth.controls.trafficStylesWindow.desc": "Shares of calm, normal and reckless traffic drivers, lanes, cameras, labels over the cars (Ctrl+Alt+D). While the styles are off it only says where to turn them on."
 }

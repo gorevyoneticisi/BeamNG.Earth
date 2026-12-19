@@ -73,7 +73,7 @@ class Mesh:
                 if semantic=='TEXCOORD':attrs['set']='0'
                 el(t,'input',attrs)
             el(t,'p',text=' '.join(str(v) for i in indices for j in range(3) for v in [self.faces[i][1][j],i,i*3+j]))
-        scenes=el(root,'library_visual_scenes');scene=el(scenes,'visual_scene',dict(id='Scene'));node=el(scene,'node',dict(id=name,name=name,type='NODE'));inst=el(node,'instance_geometry',dict(url='#'+name+'-g'));bind=el(el(inst,'bind_material'),'technique_common')
+        scenes=el(root,'library_visual_scenes');scene=el(scenes,'visual_scene',dict(id='Scene'));node=el(scene,'node',dict(id=name+('_L1' if name[-1:].isdigit() else ''),name=name+('_L1' if name[-1:].isdigit() else ''),type='NODE'));inst=el(node,'instance_geometry',dict(url='#'+name+'-g'));bind=el(el(inst,'bind_material'),'technique_common')
         for mat in mats:
             im=el(bind,'instance_material',dict(symbol=mat,target='#'+mat+'-mat'));el(im,'bind_vertex_input',dict(semantic='UVMap',input_semantic='TEXCOORD',input_set='0'))
         el(el(root,'scene'),'instance_visual_scene',dict(url='#Scene'));ET.indent(root);ET.ElementTree(root).write(OUT/(name+'.dae'),encoding='utf-8',xml_declaration=True)

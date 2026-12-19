@@ -32,5 +32,7 @@
   "beamngEarth.controls.airTrafficSounds.title": "ライブ航空交通の航空機音を切り替え",
   "beamngEarth.controls.airTrafficSounds.desc": "周囲の航空機の音をオンまたはオフにします（Ctrl+Alt+S）。",
   "beamngEarth.controls.airTrafficFollow.title": "ライブ航空交通：機体を追跡／搭乗",
-  "beamngEarth.controls.airTrafficFollow.desc": "1回目は画面中央に最も近い機体を追跡します。2回目は機内に入りマウスで視点を動かせます。3回目でカメラが戻ります（Ctrl+Alt+F）。"
+  "beamngEarth.controls.airTrafficFollow.desc": "1回目は画面中央に最も近い機体を追跡します。2回目は機内に入りマウスで視点を動かせます。3回目でカメラが戻ります（Ctrl+Alt+F）。",
+  "beamngEarth.controls.trafficStylesWindow.title": "BeamNG.Earth: traffic driver styles window",
+  "beamngEarth.controls.trafficStylesWindow.desc": "Shares of calm, normal and reckless traffic drivers, lanes, cameras, labels over the cars (Ctrl+Alt+D). While the styles are off it only says where to turn them on."
 }

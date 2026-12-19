@@ -32,5 +32,7 @@
   "beamngEarth.controls.airTrafficSounds.title": "Trafic aérien en direct : activer ou désactiver les sons",
   "beamngEarth.controls.airTrafficSounds.desc": "Active ou coupe le son des avions à proximité (Ctrl+Alt+S).",
   "beamngEarth.controls.airTrafficFollow.title": "Trafic aérien en direct : suivre un avion ou monter à bord",
-  "beamngEarth.controls.airTrafficFollow.desc": "Un appui suit l’avion le plus proche du centre de l’écran. Un deuxième permet de monter à bord et de regarder à la souris. Un troisième ramène la caméra (Ctrl+Alt+F)."
+  "beamngEarth.controls.airTrafficFollow.desc": "Un appui suit l’avion le plus proche du centre de l’écran. Un deuxième permet de monter à bord et de regarder à la souris. Un troisième ramène la caméra (Ctrl+Alt+F).",
+  "beamngEarth.controls.trafficStylesWindow.title": "BeamNG.Earth: traffic driver styles window",
+  "beamngEarth.controls.trafficStylesWindow.desc": "Shares of calm, normal and reckless traffic drivers, lanes, cameras, labels over the cars (Ctrl+Alt+D). While the styles are off it only says where to turn them on."
 }

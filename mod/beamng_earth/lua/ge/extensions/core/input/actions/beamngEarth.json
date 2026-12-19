@@ -4,8 +4,8 @@
 "order": 92,
 "ctx": "tlua",
 "onDown": "if beamngEarth_trafficstyles then beamngEarth_trafficstyles.toggleWindow() end",
-"title": "BeamNG.Earth: traffic driver styles window",
-"desc": "Shares of calm, normal and reckless traffic drivers, lanes, cameras, labels over the cars (Ctrl+Alt+D). While the styles are off it only says where to turn them on."
+"title": "beamngEarth.controls.trafficStylesWindow.title",
+"desc": "beamngEarth.controls.trafficStylesWindow.desc"
 },
 "beamngEarth_devToggle": {
 "cat": "debug",

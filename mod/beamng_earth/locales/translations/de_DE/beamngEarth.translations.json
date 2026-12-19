@@ -32,5 +32,7 @@
   "beamngEarth.controls.airTrafficSounds.title": "Live-Flugverkehr: Flugzeuggeräusche ein-/ausschalten",
   "beamngEarth.controls.airTrafficSounds.desc": "Schaltet die Geräusche naher Flugzeuge ein oder aus (Ctrl+Alt+S).",
   "beamngEarth.controls.airTrafficFollow.title": "Live-Flugverkehr: Flugzeug folgen / einsteigen",
-  "beamngEarth.controls.airTrafficFollow.desc": "Einmal drücken: Kamera folgt dem Flugzeug nahe der Bildschirmmitte. Noch einmal: einsteigen und mit der Maus umsehen. Beim dritten Mal kehrt die Kamera zurück (Ctrl+Alt+F)."
+  "beamngEarth.controls.airTrafficFollow.desc": "Einmal drücken: Kamera folgt dem Flugzeug nahe der Bildschirmmitte. Noch einmal: einsteigen und mit der Maus umsehen. Beim dritten Mal kehrt die Kamera zurück (Ctrl+Alt+F).",
+  "beamngEarth.controls.trafficStylesWindow.title": "BeamNG.Earth: traffic driver styles window",
+  "beamngEarth.controls.trafficStylesWindow.desc": "Shares of calm, normal and reckless traffic drivers, lanes, cameras, labels over the cars (Ctrl+Alt+D). While the styles are off it only says where to turn them on."
 }

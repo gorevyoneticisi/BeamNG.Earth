@@ -32,5 +32,7 @@
   "beamngEarth.controls.airTrafficSounds.title": "Ruch lotniczy na żywo: włącz lub wyłącz dźwięki samolotów",
   "beamngEarth.controls.airTrafficSounds.desc": "Włącza lub wyłącza dźwięki pobliskich samolotów (Ctrl+Alt+S).",
   "beamngEarth.controls.airTrafficFollow.title": "Ruch lotniczy na żywo: śledź samolot lub wejdź na pokład",
-  "beamngEarth.controls.airTrafficFollow.desc": "Pierwsze naciśnięcie śledzi samolot najbliżej środka ekranu. Drugie przenosi na pokład, gdzie można rozejrzeć się myszą. Trzecie przywraca kamerę (Ctrl+Alt+F)."
+  "beamngEarth.controls.airTrafficFollow.desc": "Pierwsze naciśnięcie śledzi samolot najbliżej środka ekranu. Drugie przenosi na pokład, gdzie można rozejrzeć się myszą. Trzecie przywraca kamerę (Ctrl+Alt+F).",
+  "beamngEarth.controls.trafficStylesWindow.title": "BeamNG.Earth: traffic driver styles window",
+  "beamngEarth.controls.trafficStylesWindow.desc": "Shares of calm, normal and reckless traffic drivers, lanes, cameras, labels over the cars (Ctrl+Alt+D). While the styles are off it only says where to turn them on."
 }
