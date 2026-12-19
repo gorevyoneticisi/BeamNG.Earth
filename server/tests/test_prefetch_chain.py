@@ -3,6 +3,7 @@ from the last, along the path; none standing; no repeats."""
 import os
 import sys
 import unittest
+import unittest.mock  # (RushTest's unittest.mock.patch: not imported by another test first)
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import earthd  # noqa: E402
