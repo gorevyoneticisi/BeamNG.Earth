@@ -2655,11 +2655,12 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
         import fences
         import barriers
         boundary_meshes = {}
+        hedge_props = []
         try:
             regional = (fences.french_rows(frame, infra_fn, box, elev, near_roads)
                         if fences.MAPPED_BOUNDARIES_ON and frontage_country == "FR" else None)
             boundary_meshes, gate_clearance, boundary_wall_ids = barriers.tile(frame, tx, ty, _s.md,
-                railways.point_ground(frame, elev), lines, props, exclude_fids=regional[1] if regional else ())
+                railways.point_ground(frame, elev), lines, props, exclude_fids=regional[1] if regional else (), hedge_props=hedge_props)
             props.extend(fences.rows(frame, infra_fn, box, elev, decks=[{"n": np.column_stack((xy, z)), "w": spec.width}
                                                                         for _f, spec, xy, z, _l in deck_parts] + rail_decks,
                                      roads=near_roads, french=frontage_country == "FR", gate_clearance=gate_clearance, french_data=regional))
@@ -2779,6 +2780,7 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
         log.warning("stone walls: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
     P.tmesh = roadmeshmod.tunnel(chunks, (x0, y0, 0.0), rwalls)
     mark("tunnel_mesh")
+    P.hedge_props = hedge_props if buildings else []
     P.boundary_meshes = boundary_meshes if buildings else None
     P.signs = signs
     P.chunks, P.ctx, P.walks, P.box, P.origin = chunks, ctx, walks, box, (x0, y0, 0.0)
@@ -2858,7 +2860,7 @@ def _roads_tile(aid, lat, lon, zoom, tx, ty, out_dir, vfs_dir, sidewalks, lift, 
                                barrier_mesh=P.barrier_mesh, barrier_chunks=P.barrier_chunks, turbines=P.turbines, towns=P.town_faces,
                                walk_ground=lambda x, y: roadmeshmod.drawn_ground(frame, P.drawn, np.c_[x, y], q),
                                speed_traps=P.speed_traps, bus_col=P.bus_col, cliff_mesh=P.cliff,
-                               boundary_meshes=P.boundary_meshes) + (P.fuel_pads, P.fuel_tried)
+                               boundary_meshes=P.boundary_meshes, hedge_props=P.hedge_props) + (P.fuel_pads, P.fuel_tried)
     mark("write")
     return out
 
@@ -3005,7 +3007,7 @@ def _write_geo_content(out_dir, vfs_dir, tile, P):
                                    turbines=getattr(P, "turbines", ()), towns=getattr(P, "town_faces", None),
                                    speed_traps=getattr(P, "speed_traps", ()), bus_col=getattr(P, "bus_col", None),
                                    cliff_mesh=getattr(P, "cliff", None),
-                                   boundary_meshes=getattr(P, "boundary_meshes", None))
+                                   boundary_meshes=getattr(P, "boundary_meshes", None), hedge_props=getattr(P, "hedge_props", ()))
         with open(os.path.join(tmpdir, f"roads_0_{tile}_None.json"), encoding="utf-8") as f:
             data = json.loads(f.read())
         files = roadsmod.shape_files(0, tile, None)
