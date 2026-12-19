@@ -53,6 +53,10 @@ Help: [discord.gg/tgf](https://discord.gg/tgf) (#beamng-earth). All files: [the 
 - Ghost Traffic 1.7 should keep spawning cars as you drive into newly loaded areas, without restarting traffic.
 - Reduced the chance that Autodrive lets off the throttle every few seconds on long, clear straights (speed swinging between about 70 and 95 km/h): a late obstacle check now keeps to the distance the previous check found clear instead of stopping; not tested in game.
 
+### Fixed
+- Mapped turning circles use their mapped position and diameter where available, with kerbs on residential streets.
+  Residential road edges keep their kerbs where the sidewalk is mapped separately, when the map data has the per-side tags.
+
 ## 1.11.4 beta (2026-12-16)
 
 **TLDR: which file do I need?**
