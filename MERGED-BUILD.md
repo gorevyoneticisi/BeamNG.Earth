@@ -28,14 +28,26 @@ Everyone playing together in multiplayer needs this same build.
 6. Traffic: #1281, #1620 (off by default), #1769, #1776, #1480.
 7. #1780 (bridge collision during teleport), ported onto the road fork's readiness check (roads.readyAround's
    decksOnly, core's _refreshTerrain), with its own tests.
-8. #1516 "Map ahead": the 8 of its 47 commits that stand alone (tree cells, traffic islands, town signs, rivers,
-   the block reach step). Its core scheduling (map data, trees and blocks built ahead in their own processes) conflicts
-   with upstream's newer earthd.py throughout and is not in.
+8. #1516 "Map ahead", in pieces: its standalone commits (tree cells, traffic islands, town signs, rivers, the block
+   reach step) and, ported by hand, the map data along the way ahead built in processes of their own, the trees
+   geotiles in their own processes (beside upstream's small-machine lane), the Windows background priority (the work
+   for later in the idle class), what the car reaches within 10 s built before the server's other work (road tiles and
+   blocks, budget.rush), and the predicted blocks kept in the block cache. Not in: its road-chain prefetch (upstream
+   prefetches along the road itself, follow.rs's reach tree), the road tiles' patience, the loading map, and its
+   later scheduling commits built on those.
+9. #1556, ported: platforms over a drop without slabs where upstream has no track bed, the station-outline rule,
+   piers kept off motorway and trunk verges. Its rail bridge ends over motorways are not wired (the road fork's spans
+   do that).
+10. #1510: generic crop plants on cropland (GENERIC_CROP after upstream's BUSH; the masks keep crops outside New
+    Zealand).
 
 ## Left out, and why
 
 Superseded by the road fork's 3D solve (written for dev's grading, which the fork replaces): #997, #1375, #1502,
 #1524, #1528, #1538, #1765's grading commits. #1779's markings commit builds on those #1765 base commits.
+
+#1438: upstream's review found four bugs (speed in a persistent cache key, persisted fallback grading, a Lua queue
+that can drop road messages, a decode budget bypass); #1516's pieces cover the high-speed scheduling.
 
 Superseded by upstream's own later fix: #1257, #1277, #1286, #1394, #1479, #1560. #1605: upstream took a reduced
 version and parked the landing part after review.
@@ -46,8 +58,8 @@ Not taken: #1449 (Hong Kong road heights: rewrites code the road fork replaced),
 bridge plumbing).
 
 Queued (need a hand port; most conflict with the road fork or with upstream's newer code): #1129, #1362, #1423,
-#1424, #1425, #1485, #1492, #1512, #1516's core, #1556, #1669, and not yet tried: #1130, #1156, #1177, #1247, #1392,
-#1438, #1453, #1483, #1509, #1510, #1571, #1663.
+#1424, #1425, #1485, #1492, #1512, #1669, and not yet tried: #1130, #1156, #1177, #1247, #1392, #1453, #1483,
+#1509, #1571, #1663.
 
 Upstream already merged parts of these in slices, so their open heads are not merged raw: #1214, #1232, #1249,
 #1328, #1484, #1545, #1566, #1574, #1588, #1607, #1612, #1613, #1625, #1635, #1693, #1713, #1714.
