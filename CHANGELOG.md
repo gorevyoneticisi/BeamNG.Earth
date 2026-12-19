@@ -30,6 +30,9 @@ Help: [discord.gg/tgf](https://discord.gg/tgf) (#beamng-earth). All files: [the 
 ### Fixed
 - Two stop signs no longer stand one behind another where a side street meets a divided main road (GitHub #1756).
 
+### Added
+- **Mapped footpath slabs** (experimental, off by default). Mapped sidewalks and explicitly paved footpaths can appear as low, textured slabs with openings at driveways and crossings. Set `BNE_MAPPED_FOOTPATHS=on` before starting the world server to try it.
+
 ## 1.11.4 beta (2026-12-16)
 
 **TLDR: which file do I need?**
