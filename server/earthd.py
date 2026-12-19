@@ -3994,8 +3994,11 @@ class Server:
         runder = ((lambda xy: buildingsmod._under_bridges(_bridge_fps, xy)) if _bridge_fps else None)
         sheet_marks = []        # (BNE_ROADSHAPE=sheet: the forks' nodes, deck_pads' skip: roads._sheet_marks)
         import roadsurf3
+        import nvdb_markings
+        survey = nvdb_markings.Source(self.mapdata) if nvdb_markings.enabled(self.country(anchor)) else None
         # (the railways' bridge decks before the road tile's retaining walls: they stand under them as under a road's deck)
         chunks = roadsmod.build_tile(anchor.frame, tx, ty, cells, elev, urban, walks=walks, deck_context=ctx, bridges=anchor.bridges,
+                                     survey_markings=survey,
                                      rail_decks=railways.tile_decks(anchor.frame, tx, ty, rcells, rground, far_ground=rfar,
                                                                     load=cell_fn, bed_elev=rbed, under=runder),
                                      sign_obstacles=sign_obstacles, sheet_marks=sheet_marks,

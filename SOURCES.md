@@ -46,6 +46,13 @@ tunnel-name signs (727.4). It requests EPSG:4326 and includes metadata, properti
 then follows the response's `metadata.neste.start` cursor at the same endpoint. Complete cells are cached for
 14 days. The live source is licensed under [NLOD 2.0](https://data.norge.no/nlod/no/2.0). The feature ships
 zero NVDB sign data files, so there are no bundled data SHA-256 values. [NVDB data terms](https://www.nvdb.no/rammer-regelverk/vilkar-og-ansvar/vilkar-for-bruk-av-data/)
+| NVDB type 99, Vegoppmerking (Statens vegvesen, NLOD) | `nvdbapiles.atlas.vegvesen.no` | Measured centre and edge markings for supported two-way paved roads in Norway, including tunnels. Set `BNE_NVDB_MARKINGS=on` to opt in. | The usual generated markings remain wherever matching is inconclusive or data is missing. | optional |
+
+The marking source is fetched through `netfetch` by map cell using NVDB API v4
+`/vegobjekter/api/v4/vegobjekter/99`. The query requests geometry and properties
+in EPSG:4326 and follows the API's `start` cursor on the same endpoint. Responses
+are kept in the map cache for 14 days. This feature ships zero source data files,
+so there are no bundled-data SHA-256 entries. [NVDB data terms](https://www.nvdb.no/rammer-regelverk/vilkar-og-ansvar/vilkar-for-bruk-av-data/)
 
 ## Terrain heights (elevation)
 
