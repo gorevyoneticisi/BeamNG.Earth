@@ -4028,7 +4028,40 @@ function M.setHold(on) holdActive = on and true or false end
 -- Are the road tiles of anchor aid within r of (x, y) all in, their colliders (decks, tunnels, sidewalks, buildings)
 -- made and solid (made before the last collision rebuild)? Only what collides counts: the drawn road surface, building
 -- facades and wires come when they come (in Manhattan they kept a drop hold 20 s). Roads off: yes.
-function M.readyAround(aid, x, y, r) return M.unreadyAround(aid, x, y, r) == nil end
+-- decksOnly (PR #1780, ported onto unreadyAround): before a teleport's first graded block cuts away the ground under a
+-- bridge, wait for the deck (or its collision pieces) under the car alone, not its skin or other colliders. A tile with
+-- no deck is ready as soon as it is in.
+local function decksReadyTile(t)
+  if not t or t.ghost or t.orphan then return false end
+  for what in pairs(t.colWant or {}) do
+    if (what == 'deck' or M.DECK_PIECE_SET[what]) and not t[what] then return false end
+  end
+  -- (the import and the rebuild can share a clock tick: the pending list tells them apart)
+  for _, c in ipairs(newColliders) do
+    local q = c[2]
+    if q.tile == t and (q.what == 'deck' or M.DECK_PIECE_SET[q.what]) then return false end
+  end
+  return true
+end
+
+function M.readyAround(aid, x, y, r, decksOnly)
+  if not decksOnly then return M.unreadyAround(aid, x, y, r) == nil end
+  if not M.enabled then return true end
+  if anchorId ~= aid or (M.geo and not anchorObj) then return false end
+  if M.geo then
+    for _, k in ipairs(M.geoKeysNear(x, y, r)) do
+      if not decksReadyTile(tiles[geoKey(k)]) then return false end
+    end
+    return true
+  end
+  local n = M.TILE_M
+  for gx = math.floor((x - r) / n), math.floor((x + r) / n) do
+    for gy = math.floor((y - r) / n), math.floor((y + r) / n) do
+      if not decksReadyTile(tiles[tileKey(aid, gx .. '_' .. gy)]) then return false end
+    end
+  end
+  return true
+end
 
 -- What a wait for M.readyAround waits for, the earliest stage first (M.unreadyAround's answers)
 M.UNREADY = { anchor = 1, tile = 2, load = 3, make = 4, solid = 5 }
