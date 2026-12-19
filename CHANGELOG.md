@@ -33,6 +33,9 @@ Help: [discord.gg/tgf](https://discord.gg/tgf) (#beamng-earth). All files: [the 
 ### Added
 - **Mapped footpath slabs** (experimental, off by default). Mapped sidewalks and explicitly paved footpaths can appear as low, textured slabs with openings at driveways and crossings. Set `BNE_MAPPED_FOOTPATHS=on` before starting the world server to try it.
 
+### Added
+- **Experimental detail levels for imported 3D buildings.** With `BNE_3DMR_LOD=on`, inexpensive models can stay visible at a smaller screen size, and costly models can switch to the mapped building's simpler shape at a distance. This setting is off by default.
+
 ## 1.11.4 beta (2026-12-16)
 
 **TLDR: which file do I need?**
