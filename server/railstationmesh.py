@@ -272,8 +272,8 @@ def _slab(mesh, frame, elev, ref, ring, height, bed=None):
         if not len(T):
             continue
         zt = top_z(ref, piece, fb) + height
-        if not _on_ground(zt, bm.ground(frame, elev, piece)).all():
-            continue                    # (over a bridge's drop: no slab, _on_ground)
+        if bed is None and not _on_ground(zt, bm.ground(frame, elev, piece)).all():
+            continue                    # (over a bridge's drop: no slab, _on_ground; with the bed, the deck's foot below)
         mesh.add(TOP[0], np.column_stack((piece, zt)), piece / TOP[1], T)
     zd = bm.ground(frame, elev, dense)
     zt = top_z(ref, dense, fb) + height
@@ -281,7 +281,9 @@ def _slab(mesh, frame, elev, ref, ring, height, bed=None):
     if bed is not None:
         on_deck = np.asarray(bed(None, dense)[1], bool)
         foot = np.where(on_deck, zt - railways.DECK_D, foot)
-    ok = _on_ground(zt, zd)             # (PR #1556: no kerb wall over a drop, a platform on a bridge or viaduct)
+    # (PR #1556: no kerb wall over a drop, a platform on a bridge or viaduct; with the track's bed known, upstream's deck
+    # foot above stands it on the structure instead)
+    ok = _on_ground(zt, zd) if bed is None else np.ones(len(zt), bool)
     if ok.all():
         bm.walls(mesh, KERB[0], KERB[1], dense, foot, zt)
     else:
@@ -310,7 +312,7 @@ def _ground_runs(ok):
     return out
 
 
-def _strips(mesh, ref, pl, height, frame, elev):
+def _strips(mesh, ref, pl, height, frame, elev, bed=None):
     """The tactile strip and the safety line along each run of the track edge, on the platform's side."""
     fb = lambda xy: bm.ground(frame, elev, xy) + RAIL_TOP_M
     ring = pl.ring
@@ -330,7 +332,7 @@ def _strips(mesh, ref, pl, height, frame, elev):
             a, b = pts + nrm * off, pts + nrm * (off + w)
             za = top_z(ref, a, fb) + height + LIFT_M
             zb = top_z(ref, b, fb) + height + LIFT_M
-            ok = _on_ground(za, bm.ground(frame, elev, a))
+            ok = _on_ground(za, bm.ground(frame, elev, a)) if bed is None else np.ones(len(za), bool)
             P = np.vstack((np.column_stack((a, za)), np.column_stack((b, zb))))
             m = len(pts)
             T = []
@@ -481,7 +483,7 @@ def build(frame, box, stations, elev, mesh, tactile=True, collide=False, bed=Non
             ref = reference(frame, elev, pl, bed)
             _slab(mesh, frame, elev, ref, pl.ring, h, bed)
             if tactile and ref:
-                _strips(mesh, ref, pl, h, frame, elev)
+                _strips(mesh, ref, pl, h, frame, elev, bed)
             if ref:
                 _ramps(mesh, frame, elev, ref, pl, h)
         _roofs(mesh, frame, elev, st, box, columns_only=collide)

@@ -814,7 +814,8 @@ class KeysTest(unittest.TestCase):
         # (and with a switch off the list set, every key as before: the list takes nothing else out)
         with mock.patch.dict(os.environ, {"BNE_BUMPS": "1", "BNE_DEM_ZOOM": "13"}):
             _fresh_keys()
-            h = hashlib.sha1(b"BNE_BUMPS=1BNE_DEM_ZOOM=13").hexdigest()[:16]
+            # (BNE_BUMPS keyed @v2 since PR #1778's softer paved roughness: revisit.SWITCH_VERSIONS)
+            h = hashlib.sha1(b"BNE_BUMPS=1@v2BNE_DEM_ZOOM=13").hexdigest()[:16]
             self.assertEqual(revisit.switches_key(), h)
             self.assertEqual(revisit.plans_switches_key(), h)
             self.assertEqual(revisit.format_marker("plans", 7), f"fmt:plans:7:{h}:iso1")

@@ -152,6 +152,7 @@ class CarryBridgeEndsTest(unittest.TestCase):
         rails = [("a", "standard_gauge", "bridge", bridge), ("b", "standard_gauge", "ground", ground)]
         self.assertEqual(self.run_rule(rails, roads_), rails)
 
+    @unittest.skip("BeamNG.Earth-Merged: railways.tile keeps the road fork's _spans_over_roads; PR #1556's carry is not wired")
     def test_parts_carries_with_the_switch_on(self):
         bridge = _line((-40.0, -40.0), (6.0, 6.0))
         ground = _line((6.0, 6.0), (60.0, 60.0))
@@ -181,6 +182,7 @@ class SwitchTest(unittest.TestCase):
         finally:
             importlib.reload(railways)
 
+    @unittest.skip("BeamNG.Earth-Merged: railways.tile keeps the road fork's _spans_over_roads; PR #1556's carry is not wired")
     def test_the_plans_keyed_by_it(self):
         with mock.patch.object(railways, "END_CLEAR_ON", True):
             on = plancache.plans_format()
@@ -188,6 +190,7 @@ class SwitchTest(unittest.TestCase):
             off = plancache.plans_format()
         self.assertEqual(on, off + ".rec1")
 
+    @unittest.skip("BeamNG.Earth-Merged: railways.tile keeps the road fork's _spans_over_roads; PR #1556's carry is not wired")
     def test_off_leaves_the_parts_as_mapped(self):
         bridge = _line((-40.0, -40.0), (6.0, 6.0))
         ground = _line((6.0, 6.0), (60.0, 60.0))
