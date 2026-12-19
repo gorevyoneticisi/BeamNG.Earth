@@ -870,6 +870,8 @@
   "settings.item.memoryUsage.name": "World server memory",
   "settings.item.models3dmr.desc": "Landmarks such as the Eiffel Tower or the Dragon Bridge in Da Nang as real 3D models from the open library 3dmr.eu, downloaded when you first drive near them. Off: the usual generated buildings and bridges there. Your own models (local_models.json) stay.",
   "settings.item.models3dmr.name": "3D models from 3dmr.eu",
+  "settings.item.narrowRoadAvoidance.desc": "Experimental. Reduces lateral avoidance near oncoming vehicles on narrow roads to limit movements onto the shoulder. Applies to traffic and Autodrive. Adds nearby-vehicle checks; CPU cost increases with more active vehicles.",
+  "settings.item.narrowRoadAvoidance.name": "Narrow-road avoidance adjustment",
   "settings.item.naturalCliffs.desc": "Rock faces, outcrops and scattered rocks on steep terrain.",
   "settings.item.naturalCliffs.name": "Natural cliffs",
   "settings.item.nightLights.desc": "How many street lamps near you cast real light on the road at night (the lamps further out still glow). Fewer: cheaper nights.",
