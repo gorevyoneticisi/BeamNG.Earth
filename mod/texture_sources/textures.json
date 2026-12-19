@@ -399,6 +399,111 @@
    "format": "BC7",
    "role": "color"
   },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_common.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_common.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_common.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_common.data.webp",
+   "format": "BC4",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_common.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_common.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_brick.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_brick.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_brick.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_brick.data.webp",
+   "format": "BC4",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_brick.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_brick.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_panel.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_panel.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_panel.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_panel.data.webp",
+   "format": "BC4",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_panel.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_panel.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_new_mono.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_new_mono.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_new_mono.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_new_mono.data.webp",
+   "format": "BC4",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_new_mono.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_new_mono.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel16.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel16.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel16.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel16.data.webp",
+   "format": "BC4",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel16.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel16.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel9.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel9.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel9.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel9.data.webp",
+   "format": "BC4",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel9.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel9.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_roof.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_roof.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_roof.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_roof.data.webp",
+   "format": "BC4",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_roof.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_roof.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
   "levels/beamng_earth/art/shapes/beamngEarth/citypacks/scl/bne_citypack_scl_apt_a.color.dds": {
    "source": "levels/beamng_earth/art/shapes/beamngEarth/citypacks/scl/bne_citypack_scl_apt_a.color.webp",
    "format": "BC7_SRGB",
@@ -1515,6 +1620,111 @@
    "format": "BC7_SRGB",
    "role": "color"
   },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.data.webp",
+   "format": "BC7",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.data.webp",
+   "format": "BC7",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.data.webp",
+   "format": "BC7",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.data.webp",
+   "format": "BC7",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.data.webp",
+   "format": "BC7",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.data.webp",
+   "format": "BC7",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.data.webp",
+   "format": "BC7",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
   "levels/beamng_earth/art/shapes/beamngEarth/power_plants/kit/bne_pp_boiler.color.dds": {
    "source": "levels/beamng_earth/art/shapes/beamngEarth/power_plants/kit/bne_pp_boiler.color.webp",
    "format": "BC7_SRGB",
@@ -1835,6 +2045,91 @@
    "format": "BC7",
    "role": "color"
   },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/bark.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/bark.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/bark.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/bark.data.webp",
+   "format": "BC4",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/bark.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/bark.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/beech_bark.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/beech_bark.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/beech_bark.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/beech_bark.data.webp",
+   "format": "BC4",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/beech_bark.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/beech_bark.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/birch_bark.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/birch_bark.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/birch_bark.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/birch_bark.data.webp",
+   "format": "BC4",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/birch_bark.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/birch_bark.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/foliage.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/foliage.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/foliage_opacity.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/foliage_opacity.data.webp",
+   "format": "BC4",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/maple_bark.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/maple_bark.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/maple_bark.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/maple_bark.data.webp",
+   "format": "BC4",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/maple_bark.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/maple_bark.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/oak_bark.color.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/oak_bark.color.webp",
+   "format": "BC7_SRGB",
+   "role": "color"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/oak_bark.data.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/oak_bark.data.webp",
+   "format": "BC4",
+   "role": "data"
+  },
+  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/oak_bark.normal.dds": {
+   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/oak_bark.normal.webp",
+   "format": "BC5",
+   "role": "normal"
+  },
   "levels/beamng_earth/art/shapes/beamngEarth/wetsky/bne_wetsky_clear_city_0.dds": {
    "source": "levels/beamng_earth/art/shapes/beamngEarth/wetsky/bne_wetsky_clear_city_0.webp",
    "format": "BC7_SRGB",
@@ -1979,196 +2274,6 @@
    "source": "levels/beamng_earth/art/weather/bngEarth_snowflake.color.webp",
    "format": "BC7_SRGB",
    "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/bark.color.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/bark.color.webp",
-   "format": "BC7_SRGB",
-   "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/bark.data.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/bark.data.webp",
-   "format": "BC4",
-   "role": "data"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/bark.normal.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/bark.normal.webp",
-   "format": "BC5",
-   "role": "normal"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/foliage.color.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/foliage.color.webp",
-   "format": "BC7_SRGB",
-   "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/foliage_opacity.data.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/foliage_opacity.data.webp",
-   "format": "BC4",
-   "role": "data"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/beech_bark.color.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/beech_bark.color.webp",
-   "format": "BC7_SRGB",
-   "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/beech_bark.data.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/beech_bark.data.webp",
-   "format": "BC4",
-   "role": "data"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/beech_bark.normal.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/beech_bark.normal.webp",
-   "format": "BC5",
-   "role": "normal"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/birch_bark.color.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/birch_bark.color.webp",
-   "format": "BC7_SRGB",
-   "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/birch_bark.data.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/birch_bark.data.webp",
-   "format": "BC4",
-   "role": "data"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/birch_bark.normal.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/birch_bark.normal.webp",
-   "format": "BC5",
-   "role": "normal"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/maple_bark.color.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/maple_bark.color.webp",
-   "format": "BC7_SRGB",
-   "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/maple_bark.data.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/maple_bark.data.webp",
-   "format": "BC4",
-   "role": "data"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/maple_bark.normal.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/maple_bark.normal.webp",
-   "format": "BC5",
-   "role": "normal"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/oak_bark.color.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/oak_bark.color.webp",
-   "format": "BC7_SRGB",
-   "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/oak_bark.data.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/oak_bark.data.webp",
-   "format": "BC4",
-   "role": "data"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/oak_bark.normal.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/trees_europe/oak_bark.normal.webp",
-   "format": "BC5",
-   "role": "normal"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_common.color.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_common.color.webp",
-   "format": "BC7_SRGB",
-   "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_common.data.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_common.data.webp",
-   "format": "BC4",
-   "role": "data"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_common.normal.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_common.normal.webp",
-   "format": "BC5",
-   "role": "normal"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_brick.color.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_brick.color.webp",
-   "format": "BC7_SRGB",
-   "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_brick.data.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_brick.data.webp",
-   "format": "BC4",
-   "role": "data"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_brick.normal.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_brick.normal.webp",
-   "format": "BC5",
-   "role": "normal"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_panel.color.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_panel.color.webp",
-   "format": "BC7_SRGB",
-   "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_panel.data.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_panel.data.webp",
-   "format": "BC4",
-   "role": "data"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_panel.normal.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_khrush_panel.normal.webp",
-   "format": "BC5",
-   "role": "normal"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_new_mono.color.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_new_mono.color.webp",
-   "format": "BC7_SRGB",
-   "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_new_mono.data.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_new_mono.data.webp",
-   "format": "BC4",
-   "role": "data"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_new_mono.normal.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_new_mono.normal.webp",
-   "format": "BC5",
-   "role": "normal"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel16.color.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel16.color.webp",
-   "format": "BC7_SRGB",
-   "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel16.data.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel16.data.webp",
-   "format": "BC4",
-   "role": "data"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel16.normal.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel16.normal.webp",
-   "format": "BC5",
-   "role": "normal"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel9.color.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel9.color.webp",
-   "format": "BC7_SRGB",
-   "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel9.data.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel9.data.webp",
-   "format": "BC4",
-   "role": "data"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel9.normal.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_panel9.normal.webp",
-   "format": "BC5",
-   "role": "normal"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_roof.color.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_roof.color.webp",
-   "format": "BC7_SRGB",
-   "role": "color"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_roof.data.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_roof.data.webp",
-   "format": "BC4",
-   "role": "data"
-  },
-  "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_roof.normal.dds": {
-   "source": "levels/beamng_earth/art/shapes/beamngEarth/cis/bne_cis_roof.normal.webp",
-   "format": "BC5",
-   "role": "normal"
   }
  }
 }

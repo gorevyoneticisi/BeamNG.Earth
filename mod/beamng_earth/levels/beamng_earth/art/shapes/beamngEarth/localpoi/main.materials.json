@@ -14,9 +14,9 @@
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.color.png",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.normal.png",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.data.png"
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.color.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.normal.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.data.dds"
       },
       {},
       {},
@@ -39,9 +39,9 @@
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.color.png",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.normal.png",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.data.png"
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.color.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.normal.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.data.dds"
       },
       {},
       {},
@@ -64,9 +64,9 @@
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.color.png",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.normal.png",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.data.png"
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.color.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.normal.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.data.dds"
       },
       {},
       {},
@@ -89,9 +89,9 @@
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.color.png",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.normal.png",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.data.png"
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.color.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.normal.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.data.dds"
       },
       {},
       {},
@@ -114,9 +114,9 @@
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.color.png",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.normal.png",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.data.png"
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.color.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.normal.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.data.dds"
       },
       {},
       {},
@@ -139,9 +139,9 @@
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.color.png",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.normal.png",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.data.png"
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.color.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.normal.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.data.dds"
       },
       {},
       {},
@@ -164,9 +164,9 @@
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.color.png",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.normal.png",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.data.png"
+        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.color.dds",
+        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.normal.dds",
+        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.data.dds"
       },
       {},
       {},

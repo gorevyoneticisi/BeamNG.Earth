@@ -25,11 +25,13 @@ class Sr16Test(unittest.TestCase):
         sweden = mapcells.cell_of(59.33, 18.07)
         elsewhere = mapcells.cell_of(47.4, 8.55)
         index = Mock(**{"at.side_effect": lambda lat, lon: "NO" if lon < 10 else "SE"})
-        with patch.object(sr16, "ON", False), patch.object(sr16.countrybounds, "bundled") as lookup:
+        # (the merged build keys a cell's folder by its inputs, Vegetation._folder: one folder for the test)
+        folder = patch.object(veg.Vegetation, "_folder", lambda self: "folder")
+        with folder, patch.object(sr16, "ON", False), patch.object(sr16.countrybounds, "bundled") as lookup:
             stock = veg.Vegetation(Mock(release="test"), "cache")
             stock_paths = [stock._path(k.x, k.y) for k in (norway, sweden, elsewhere)]
             lookup.assert_not_called()
-        with patch.object(sr16, "ON", True), patch.object(sr16.countrybounds, "bundled", return_value=index), \
+        with folder, patch.object(sr16, "ON", True), patch.object(sr16.countrybounds, "bundled", return_value=index), \
                 patch.object(sr16.countrybounds, "signature", return_value="test:country-data"):
             enabled = veg.Vegetation(Mock(release="test"), "cache")
             paths = [enabled._path(k.x, k.y) for k in (norway, sweden, elsewhere)]

@@ -204,11 +204,17 @@ class Source:
                                f"{groups[rg]['first'] + groups[rg]['n'] - 1}" for rg in cand)
             box = (f"bbox.xmin <= {lon1!r} AND bbox.xmax >= {lon0!r} AND bbox.ymin <= {lat1!r} "
                    f"AND bbox.ymax >= {lat0!r}")
+            # (PR #1154's historic / description columns: a file without them (an older layercake, the CIP world's
+            # copies) reads them as NULL and keeps the picnic marks alone)
+            have = {c for rg in cand for c in groups[rg]["cols"]}
+            hist = "historic" if "historic" in have else "NULL"
+            desc = "description" if "description" in have else "NULL"
             mark = ("lower(leisure) IN ('picnic_table', 'picnic_site', 'firepit') OR "
                     "lower(amenity) IN ('picnic_table', 'bbq', 'barbecue', 'bbq_grill') OR "
-                    "lower(tourism) = 'picnic_site' OR (lower(amenity) = 'shelter' AND building IS NULL) OR "
-                    "lower(historic) IN ('wayside_cross', 'wayside_shrine', 'memorial', 'monument', 'stone')")
-            rows = con.execute(f"""SELECT id, leisure, amenity, tourism, historic, description, file_row_number
+                    "lower(tourism) = 'picnic_site' OR (lower(amenity) = 'shelter' AND building IS NULL)"
+                    + (" OR lower(historic) IN ('wayside_cross', 'wayside_shrine', 'memorial', 'monument', 'stone')"
+                       if hist == "historic" else ""))
+            rows = con.execute(f"""SELECT id, leisure, amenity, tourism, {hist}, {desc}, file_row_number
                 FROM read_parquet({uri}, file_row_number = true)
                 WHERE ({only}) AND {box} AND ({mark})""").fetchall()
             if not rows:
@@ -282,19 +288,27 @@ class Source:
             cand = _candidates(groups, u)
             if not cand:
                 return out
-            want = set(COLUMNS) | {"bbox"}
+            want = set(COLUMNS) | {"bbox", "building"}
             rd._fetch(files, {PATH: [r for rg in cand for c, rs in groups[rg]["cols"].items() if c in want
                                      for r in rs]}, kind)
             only = " OR ".join(f"file_row_number BETWEEN {groups[rg]['first']} AND "
                                f"{groups[rg]['first'] + groups[rg]['n'] - 1}" for rg in cand)
-            mark = ("lower(leisure) IN ('picnic_table', 'picnic_site') OR "
+            # (the same rows as the cell-at-a-time read: PR #1154's marks and its historic / description columns)
+            have = {c for rg in cand for c in groups[rg]["cols"]}
+            hist = "historic" if "historic" in have else "NULL"
+            desc = "description" if "description" in have else "NULL"
+            mark = ("lower(leisure) IN ('picnic_table', 'picnic_site', 'firepit') OR "
                     "lower(amenity) IN ('picnic_table', 'bbq', 'barbecue', 'bbq_grill') OR "
-                    "lower(tourism) = 'picnic_site'")
-            con.execute(f"""CREATE TEMP TABLE pu AS SELECT id, leisure, amenity, tourism, file_row_number, bbox
+                    "lower(tourism) = 'picnic_site'"
+                    + (" OR (lower(amenity) = 'shelter' AND building IS NULL)" if "building" in have else "")
+                    + (" OR lower(historic) IN ('wayside_cross', 'wayside_shrine', 'memorial', 'monument', 'stone')"
+                       if hist == "historic" else ""))
+            con.execute(f"""CREATE TEMP TABLE pu AS SELECT id, leisure, amenity, tourism, {hist} AS historic,
+                {desc} AS description, file_row_number, bbox
                 FROM read_parquet({uri}, file_row_number = true) WHERE ({only}) AND {box(u)} AND ({mark})""")
-            per = [con.execute(f"""SELECT id, leisure, amenity, tourism, file_row_number FROM pu WHERE {box(b)}
-                ORDER BY file_row_number""").fetchall() for b in bounds_list]
-            nums = sorted({int(row[4]) for rows in per for row in rows})
+            per = [con.execute(f"""SELECT id, leisure, amenity, tourism, historic, description, file_row_number FROM pu
+                WHERE {box(b)} ORDER BY file_row_number""").fetchall() for b in bounds_list]
+            nums = sorted({int(row[6]) for rows in per for row in rows})
             if not nums:
                 return out
             hit = sorted({rg for n in nums for rg in cand
@@ -316,13 +330,14 @@ class Source:
         finally:
             con.close()
         for i, rows in enumerate(per):
-            out[i] = [(int(fid), le, am, to, bytes(geoms[num])) for fid, le, am, to, num in rows
+            out[i] = [(int(fid), le, am, to, bytes(geoms[num]), hi, de) for fid, le, am, to, hi, de, num in rows
                       if geoms.get(num) is not None]
         return out
 
 
 def _rows_path(remote, key):
-    return os.path.join(remote.cache_dir, "cells", str(key.z), str(key.x), f"{key.y}.json")
+    # ("cells2": rows with PR #1154's historic and description; "cells" held the first five fields alone)
+    return os.path.join(remote.cache_dir, "cells2", str(key.z), str(key.x), f"{key.y}.json")
 
 
 def _rows_load(remote, key):
@@ -331,7 +346,7 @@ def _rows_load(remote, key):
     block + 4 road tiles, 2026-11-11), and every run after the first."""
     try:
         with open(_rows_path(remote, key), encoding="utf-8") as f:
-            return [(int(fid), le, am, to, bytes.fromhex(g)) for fid, le, am, to, g in json.load(f)]
+            return [(int(fid), le, am, to, bytes.fromhex(g), hi, de) for fid, le, am, to, g, hi, de in json.load(f)]
     except (OSError, ValueError, TypeError):
         return None
 
@@ -342,7 +357,8 @@ def _rows_save(remote, key, rows):
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump([[int(fid), le, am, to, bytes(g).hex()] for fid, le, am, to, g in rows], f)
+            json.dump([[int(fid), le, am, to, bytes(g).hex(), *(list(r[5:7]) + [None, None])[:2]]
+                       for r in rows for fid, le, am, to, g in (r[:5],)], f)
         os.replace(tmp, path)
     except (OSError, TypeError, ValueError) as e:
         log.debug("picnic rows of %s not kept: %s", key, e)
