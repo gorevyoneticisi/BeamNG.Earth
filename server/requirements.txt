@@ -10,3 +10,5 @@ fsspec              # DuckDB reads the remote files through rangeread.NetfetchFS
 certifi             # the packaged app's CA certificates where the system has none it finds (launcher.py)
 
 truststore>=0.10.4  # Windows: use native CryptoAPI chain validation (HTTPS)
+highspy             # the road fork's 3D road solve (server/grade3d/solve.py: HiGHS linear programs); without it the
+                    # solve fails and roads fall back
