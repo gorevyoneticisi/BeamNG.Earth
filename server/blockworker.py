@@ -28,6 +28,7 @@ import threading
 import time
 
 import numpy as np
+import storefrontpack
 import dmath
 import dnp
 
@@ -1688,6 +1689,7 @@ def terrain_patch(aid, lat, lon, zoom, box, path):
     return terrainpatch.build(frame, elev, box, path)
 
 
+@storefrontpack.tile_scope("out_dir", session_dir=True)
 def roads_tile(aid, lat, lon, zoom, tx, ty, out_dir, vfs_dir, sidewalks, lift, buildings=False, left_hand=False,
                mph=True, q=None, gas_stations=False, buried=0.0, lamp_region=None, country=None, pole_profile=None,
                de_junctions=False, towns_on=False, wear=None):
@@ -2472,6 +2474,8 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
         if park is not None:
             import busstationpark
             park = park + busstationpark.rows(frame, _s.md, box, elev)
+        import parkingdisplay
+        park = parkingdisplay.apply(frame, tx, ty, _s.md, park, items, drives)
         buildingsmod.brick_walks(walks, items, centre[0], centre[1], side)
         if walks_raw is not None:
             buildingsmod.brick_walks(walks_raw, items, centre[0], centre[1], side)
@@ -3122,6 +3126,7 @@ def _geo_content_key(key, zoom, buildings, left_hand, mph, gas_stations, buried,
                        *nvdb_markings.cache_parts(country))
 
 
+@storefrontpack.tile_scope("scratch", session_dir=True)
 @mapillaryinputs.build_inputs()
 def prebuild_geo(gx, gy, zoom, scratch, buildings, left_hand, mph, gas_stations, buried=0.0, lamp_region=None,
                  country=None, scratch_vfs="/x", pole_profile=None, wait_gaps=False, de_junctions=False, towns_on=False, wear=None):
@@ -3194,6 +3199,7 @@ def _skin_key(ckey, lat, lon, zoom, sidewalks, lift, q, wear=None, seat=None):
                        float(heightmapmod.SQUARE), *(() if seat is None else (seat.key,)), *snowroad.skin_key(wear))
 
 
+@storefrontpack.tile_scope("scratch", session_dir=True)
 @mapillaryinputs.build_inputs()
 def prebuild_geo_skin(aid, lat, lon, zoom, gx, gy, gzoom, scratch, scratch_vfs, sidewalks, lift, buildings, left_hand,
                       mph, q, gas_stations, buried=0.0, lamp_region=None, country=None, pole_profile=None,
@@ -4232,6 +4238,7 @@ def _publish_skin(private, out_dir, vfs_dir, names, info, follow):
     return path, dict(info, h=digest, names=files)
 
 
+@storefrontpack.tile_scope("out_dir", session_dir=True)
 @mapillaryinputs.build_inputs()
 def roads_geo(aid, lat, lon, zoom, gx, gy, gzoom, out_dir, vfs_dir, sidewalks, lift, buildings, left_hand, mph, q,
               gas_stations, buried=0.0, lamp_region=None, country=None, content=True, skin=True, exact=None, pole_profile=None,
