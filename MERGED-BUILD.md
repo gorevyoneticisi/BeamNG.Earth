@@ -146,3 +146,14 @@ Known failure added by the merges, not by a bug: test_vegetation's CellKeyTest p
   which the road fork replaced, and 14 in railways.py against upstream's railway rework, with native changes) and
   #1177 (Australian scenery: 73 conflicts). #1453 (autodrive cruise offset) and #1362 (paths and driveways, overlapping
   #1156) stay set aside as before.
+
+## The drivability fork reverted (merged.4, 2026-12-20)
+
+The fork's 3D road solve made the build unplayable on the player's laptop: a first drive in Ahmedabad ran 54 block
+solves, ~5,300 s of solver time (median 54 s a block, up to 396 s, some with no answer), the ground held back and the
+game at ~30 fps while it ran, for 15 minutes standing. The fork has no switch back to another height pipeline, so it is
+reverted whole (git revert -m 1 9383504ba8, 1,185 commits): the build grades roads with upstream dev's code again.
+The later PRs stay; what they had been adapted to on the fork was put back on dev's API (left_hand parameters, the
+4-field road rows, readyAround with #1780's decksOnly, #1556's platform rule without the track bed). earthfast VERSION
+and fast.MIN_VERSION are 707 so the fork's 706 module, whose kernels have other signatures, never loads. The fork can
+come back later as a revert of the revert, once its solve is fast enough.
