@@ -216,6 +216,7 @@ ENV_INVENTORY = {
     "BNGE_HK_BUILDINGS_WAIT": (ROUTE, "hkbuildings: how long a cell waits for the Lands Department layer (PR #1466)"),
     "BNGE_RANGE_MAP": (ROUTE, "rangeread: blocks shared between processes by a mapped file (PR #1221, memory)"),
     "BNGE_VEG_PROCESSES": (ROUTE, "earthd: the tree tiles built in their own processes (PR #1516, scheduling)"),
+    "BNGE_HK_LAMPS_WAIT": (ROUTE, "hklamps: a wait for Hong Kong's lamp records (when a tile is built, PR #1492)"),
     "BNGE_DEC_STATS": (ROUTE, "decisions (tq557 D3 S10): the archive's counters in the log at exit; records only"),
     "BNGE_DEC_NS": (KEYED, "revisit (tq557 D3 S7): earthd's archive namespace handed to its workers; keyed but "
                            "\"off\" keys as unset (blockcache._ENV_UNSET_AT): archive-off keys stay db446ba51's, "
@@ -430,7 +431,7 @@ NEW_ROUTE = frozenset({"BNGE_LIVE_LATE", "BNGE_LATE_PROCS", "BNGE_ROAD_SLOTS", "
                        "BNGE_JOBTRACE_RUN", "BNGE_SHORT_CLIMB", "BNGE_MAPDATA_MB", "BNGE_DEM_LEDGER_KEY",
                        "BNGE_LOCKS_LOCAL", "BNGE_XPROC_LOCAL", "BNGE_XPROC_ROOT", "BNGE_DEC_STATS",
                        "BNGE_CACHE_WALK_BACKGROUND", "BNGE_HK_BUILDINGS_WAIT", "BNGE_RANGE_MAP",
-                       "BNGE_VEG_PROCESSES"})  # (BeamNG.Earth-Merged)
+                       "BNGE_VEG_PROCESSES", "BNGE_HK_LAMPS_WAIT"})  # (BeamNG.Earth-Merged)
 # 1.11.0's _ENV_IGNORED (v1.11.0-beta, a335e9730), frozen: the rest of the set must stay exactly this.
 A335_IGNORED = frozenset({
     "BNGE_AHEAD_BATCH", "BNGE_BAKE_FETCH", "BNGE_BLOCKCACHE", "BNGE_BLOCKCACHE_MB", "BNGE_BLOCK_NOTE_LOG", "BNGE_BUDGET",
