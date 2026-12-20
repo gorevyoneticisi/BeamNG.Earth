@@ -63,8 +63,8 @@ class RequireTest(unittest.TestCase):
                                          FAR_LEASE_ABI=1, **kw)
         self.assertEqual(fast.MIN_VERSION, 707)   # (BeamNG.Earth-Merged)
         self.assertEqual(getattr(fast, "SPECIES_ABI", None), 1)
-        for module, ok in ((ef(VERSION=703, SPECIES_ABI=1), True), (ef(VERSION=703), False),
-                           (ef(VERSION=703, SPECIES_ABI=2), False), (ef(VERSION=702, SPECIES_ABI=1), False),
+        for module, ok in ((ef(VERSION=707, SPECIES_ABI=1), True), (ef(VERSION=707), False),
+                           (ef(VERSION=707, SPECIES_ABI=2), False), (ef(VERSION=706, SPECIES_ABI=1), False),
                            (ef(VERSION=700), False)):
             with self.subTest(module=module), mock.patch.object(fast, "_ef", module):
                 if ok:

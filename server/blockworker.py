@@ -1832,7 +1832,7 @@ def _nyc_key(frame, box, cache_dir=None):
     buildings over ENU box (x0, y0, x1, y1) in frame: None far from the five boroughs (nycshards.identity_near: the key
     as before), else the builds this process froze ("none" before one is pinned, "off" when off). cache_dir: where
     their manifests are pinned (default the map data's: the Fetches' own)."""
-    cd = cache_dir or getattr(_s.md, "cache_dir", None) if _s is not None else cache_dir
+    cd = cache_dir or getattr(getattr(_s, "md", None), "cache_dir", None) if _s is not None else cache_dir
     if not cd:
         return None
     import nycshards
@@ -1851,7 +1851,7 @@ def _lamps_key(frame, box, cache_dir=None):
     before). cache_dir: the folder, when it is not the map data's (the server's own guess of a worker's key,
     earthd.Server.geo_content_key)."""
     import worldprops
-    cd = cache_dir or getattr(_s.md, "cache_dir", None) if _s is not None else cache_dir
+    cd = cache_dir or getattr(getattr(_s, "md", None), "cache_dir", None) if _s is not None else cache_dir
     if not cd or not worldprops.MAPPED_LAMPS:
         return ()
     import hklamps
@@ -2241,7 +2241,7 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
         # (New York's measured rooftop tanks, asked for on a thread while the buildings are put together)
         # (its manifest pinned where the tile's key reads it: the map data's folder, blockworker._nyc_key)
         _tanks = nyctanks.Fetch(frame, box[0], box[1], box[2], box[3],
-                                getattr(_s.md, "cache_dir", None) or cache_dir) if props is not None else None
+                                getattr(getattr(_s, "md", None), "cache_dir", None) or cache_dir) if props is not None else None
         # (the tile's 3dmr.eu / local models, then the model bridges reaching it: before the props, whose ground waits
         # on the road plans; neither reads the props, decks, ground or buildings. The same requests in the same order
         # as when road_tile_items found them after the buildings: tq529 D1)
