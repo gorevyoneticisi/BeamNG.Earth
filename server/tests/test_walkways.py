@@ -228,6 +228,41 @@ class MeshTest(unittest.TestCase):
         on = (np.abs(c[:, 1] + 60.0) < road[0][1] - 0.2) & (np.abs(c[:, 0]) < 78)
         self.assertFalse(on.any())
 
+    def test_no_triangle_reaches_onto_a_drive_road(self):
+        # (by its centre alone a strip's 2 m triangle half on the road stayed: Miami Beach's kerbside slabs)
+        d = scene()
+        hw = d.drives[0][1]
+        m, _ = self.build(extra_paths=[(L, [(-40, -61), (-40, -50)], "i-over")])
+        P, T = m[0], m[1]
+        corners = P[T][:, :, :2].reshape(-1, 2)
+        on = (np.abs(corners[:, 1] + 60.0) < hw) & (np.abs(corners[:, 0]) < 78)
+        self.assertFalse(on.any())
+
+    def test_nothing_on_the_road_meshs_own_sidewalk(self):
+        # a sidewalk the road mesh draws along y = 0 (its kerb line, 2.5 m wide): a strip along it is left out, one
+        # 10 m off it kept
+        with mock.patch.object(walkways, "_photo", return_value=(None, False)):
+            walks = [w for w in walkways.classify(scene()) if w.meshed]
+        self.assertTrue(walks)
+        kerb = [{"pts": np.array([[-100.0, y], [100.0, y]]), "side": 1, "w": 2.5} for y in (-200.0,)]
+        far = walkways.mesh(FRAME, BOX, walks, flat, (0.0, 0.0, 0.0), None, (), walkways.kerb_lines(kerb, 2.5))
+        near_kerbs = []
+        for w in walks:                             # (a kerb under every strip's own line)
+            near_kerbs.append({"pts": np.asarray(w.xy, float), "side": 1, "w": 2.5})
+        none = walkways.mesh(FRAME, BOX, walks, flat, (0.0, 0.0, 0.0), None, (), walkways.kerb_lines(near_kerbs, 2.5))
+        self.assertIsNotNone(far)
+        self.assertIsNone(none)
+
+    def test_kerb_lines_of_the_walk_records(self):
+        recs = [{"pts": [[0, 0, 1], [10, 0, 1]], "side": 1, "w": 3.0},
+                {"corner": {"arc": [[0, 0], [1, 1], [2, 1]], "inward": [], "outer": [[0, 3], [3, 3]]}},
+                {"disc": {"ring": [], "apex": None}}, {"town": []}, "junk"]
+        got = walkways.kerb_lines(recs, 2.5)
+        self.assertEqual(len(got), 3)
+        self.assertAlmostEqual(got[0][1], 3.0 + walkways.KERB_CLIP_ROOM_M)
+        self.assertEqual(got[0][0].shape, (2, 2))
+        self.assertAlmostEqual(got[1][1], 2.5 + walkways.KERB_CLIP_ROOM_M)
+
     def test_no_drawn_walk_no_mesh(self):
         with mock.patch.object(walkways, "_photo", return_value=(None, False)):
             walks = [w for w in walkways.classify(scene()) if not w.drawn]

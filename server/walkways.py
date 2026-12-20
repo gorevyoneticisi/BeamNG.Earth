@@ -102,6 +102,9 @@ LOOK = {"asphalt": ("bne_eu_asphalt_walk", "tile", 3.0), "concrete": ("m_gm_conc
         "gravel": ("bne_dirt_gravel", "strip", 2.0), "ground": ("bne_dirt_variation_01", "strip", 16.0),
         "cycle_red": ("bne_cycleway_red", "tile", 3.0)}
 ROAD_CLIP_EXTRA_M = 0.3                 # m: a strip's triangle this near a drive road's edge is the road's
+KERB_CLIP_ROOM_M = 0.3                  # m past a drawn sidewalk's outer edge a strip's triangle is still the sidewalk's
+SIDEWALK_MIN_PIECE_M = 8.0              # m: a sidewalk strip's piece left shorter than this by the clipping is left out
+CONCRETE_SIDEWALK_COUNTRIES = {"US", "CA", "AU", "NZ"}     # an untagged sidewalk there is concrete, not asphalt
 
 
 class Path:
@@ -882,6 +885,8 @@ def classify(data):
         w = float(min(max(w, WIDTH_MIN_M), WIDTH_MAX_M))
         if role == "cycleway" and kind == "asphalt" and data.country in RED_CYCLE_COUNTRIES:
             kind = "cycle_red"
+        if role == "sidewalk" and src == "default" and kind == "asphalt" and data.country in CONCRETE_SIDEWALK_COUNTRIES:
+            kind = "concrete"       # (the road mesh's own sidewalks there are concrete: dark asphalt strips beside them)
         in_park = share >= 0.6 and role in ("alley", "park")
         wk = Walk(p.fid, role, p.xy, p.ll, w, kind, tag, src, p.lit, p.name, park_m2 if in_park else 0.0,
                   group if in_park else None, chain_m, bool(is_ring and in_park))
@@ -958,10 +963,79 @@ def _clip_roads(c, drives):
     return d < hw + ROAD_CLIP_EXTRA_M
 
 
-def mesh(frame, box, walks, elev, origin, cover=None, drives=()):
+def _near_kerbs(pts, kerbs):
+    """Which pts (k, 2) lie within a drawn sidewalk's reach of its kerb line (kerbs: [(xy (m, 2), reach m)])."""
+    on = np.zeros(len(pts), bool)
+    if not kerbs or not len(pts):
+        return on
+    import fast
+    A = np.concatenate([np.asarray(xy, np.float64)[:-1, :2] for xy, _r in kerbs])
+    B = np.concatenate([np.asarray(xy, np.float64)[1:, :2] for xy, _r in kerbs])
+    R = np.concatenate([np.full(len(xy) - 1, float(r)) for xy, r in kerbs])
+    if fast.AVAILABLE and hasattr(fast._ef, "points_near_segments"):
+        return np.asarray(fast._ef.points_near_segments(np.ascontiguousarray(pts, np.float64),
+                                                        np.ascontiguousarray(A), np.ascontiguousarray(B), R), bool)
+    for a, b, r in zip(A, B, R):        # (no native module: the same test in numpy)
+        d = b - a
+        t = np.clip(((pts - a) * d).sum(1) / max(float((d * d).sum()), 1e-12), 0.0, 1.0)
+        e = pts - (a + t[:, None] * d)
+        on |= (e * e).sum(1) <= r * r
+    return on
+
+
+def _long_pieces(keep, s, min_m):
+    """keep (strip()'s triangles: n steps' first triangles, then their second ones) without the runs of steps kept that
+    are shorter than min_m along the strip (s: strip()'s arc length per point)."""
+    n = len(keep) // 2
+    if n == 0:
+        return keep
+    step = keep[:n] | keep[n:]
+    out = keep.copy()
+    i = 0
+    while i < n:
+        if not step[i]:
+            i += 1
+            continue
+        j = i
+        while j + 1 < n and step[j + 1]:
+            j += 1
+        if float(s[2 * (j + 1)] - s[2 * i]) < min_m:
+            out[i:j + 1] = False
+            out[n + i:n + j + 1] = False
+        i = j + 1
+    return out
+
+
+def kerb_lines(walks, default_w):
+    """[(kerb line (k, 2), reach m)] of the road mesh's sidewalks (roads.build_tile's walk records: a run's kerb line
+    "pts" and its width "w"; a corner's kerb arc and outer edge): what a strip keeps off (mesh's kerbs)."""
+    out = []
+    for wk in walks or ():
+        if not isinstance(wk, dict):
+            continue
+        try:
+            if "pts" in wk:
+                xy = np.asarray(wk["pts"], np.float64)
+                if xy.ndim == 2 and len(xy) >= 2:
+                    out.append((xy[:, :2], float(wk.get("w") or default_w) + KERB_CLIP_ROOM_M))
+            elif "corner" in wk:
+                c = wk["corner"]
+                for key in ("arc", "outer"):
+                    xy = np.asarray(c.get(key, ()), np.float64)
+                    if xy.ndim == 2 and len(xy) >= 2:
+                        out.append((xy[:, :2], float(default_w) + KERB_CLIP_ROOM_M))
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def mesh(frame, box, walks, elev, origin, cover=None, drives=(), kerbs=()):
     """The strips of the drawn walks in tile box (x0, y0, x1, y1) as plazas.mesh's tuple (positions relative to origin
     (k, 3), tris, uvs, [material], tri material index) or None. A tile takes the triangles whose centre lies in it; the
-    ones on the road mesh (cover (n, 6) as plazas.mesh's) or on a drive road are left out. elev(lat, lon) -> m."""
+    ones with any corner on the road mesh (cover (n, 6) as plazas.mesh's), on a drive road or on a sidewalk the road
+    mesh draws (kerbs: kerb_lines') are left out. By its centre alone, a strip's 2 m triangle half on the road stayed:
+    Miami Beach's separately mapped sidewalks lay along the kerbs, the road mesh drew its own raised sidewalk there,
+    and the strips showed as dark slabs in the gutters (2026-12-20). elev(lat, lon) -> m."""
     x0, y0, x1, y1 = (float(v) for v in box)
     Ps, Ts, UVs, Ms, n0 = [], [], [], [], 0
     for w in walks:
@@ -976,14 +1050,31 @@ def mesh(frame, box, walks, elev, origin, cover=None, drives=()):
             continue
         P, T, s = sp
         c = P[T].mean(1)
-        keep = (c[:, 0] >= x0) & (c[:, 0] < x1) & (c[:, 1] >= y0) & (c[:, 1] < y1)
-        if cover is not None and len(cover) and keep.any():
-            import plazas
+        inbox = (c[:, 0] >= x0) & (c[:, 0] < x1) & (c[:, 1] >= y0) & (c[:, 1] < y1)
+        keep = np.ones(len(T), bool)
+        # (the whole strip tested, not only the tile's triangles: a sidewalk's short pieces are judged by their whole
+        # length, the same in the tiles either side of a seam)
+        if inbox.any() and ((cover is not None and len(cover)) or drives or kerbs):
             k = np.flatnonzero(keep)
-            keep[k[plazas._covered(cover, c[k])]] = False
-        if keep.any() and drives:
-            k = np.flatnonzero(keep)
-            keep[k[_clip_roads(c[k], drives)]] = False
+            q = np.concatenate([c[k], P[T[k]].reshape(-1, 2)])     # (each triangle's centre, then its corners)
+            hit = np.zeros(len(q), bool)
+            if cover is not None and len(cover):
+                import plazas
+                cv = np.asarray(plazas._covered(cover, q))
+                if cv.dtype == bool and len(cv) == len(q):
+                    hit |= cv
+                else:                       # (the covered points' indices)
+                    hit[cv.astype(np.int64)] = True
+            if drives:
+                hit |= _clip_roads(q, drives)
+            if kerbs:
+                hit |= _near_kerbs(q, kerbs)
+            n = len(k)
+            off = hit[:n] | hit[n:].reshape(n, 3).any(1)
+            keep[k[off]] = False
+        if w.role == "sidewalk" and not keep.all():
+            keep &= _long_pieces(keep, s, SIDEWALK_MIN_PIECE_M)
+        keep &= inbox
         if not keep.any():
             continue
         mat, how, rep = _look(w)

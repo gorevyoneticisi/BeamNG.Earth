@@ -2795,7 +2795,8 @@ def _roads_tile(aid, lat, lon, zoom, tx, ty, out_dir, vfs_dir, sidewalks, lift, 
     mark("mesh")
     if not lift:                    # (detail mode, the road lift over the drawn block: the block draws the squares)
         mesh = _with_plazas(mesh, frame, P.box, P.elev, P.origin, getattr(_s, "surface", None))
-    mesh = _with_walkways(mesh, frame, P.box, P.elev, P.origin, getattr(_s, "md", None))
+    mesh = _with_walkways(mesh, frame, P.box, P.elev, P.origin, getattr(_s, "md", None),
+                          kerb_walks=P.walks if sidewalks else None)
     mesh = _with_stations(mesh, frame, P.box, P.elev, P.origin, getattr(_s, "md", None),
                           drawn_fn=lambda xy: roadmeshmod.drawn_ground(frame, P.drawn, xy, q), dem=_s.dem)
     mesh = _with_rail_stations(mesh, frame, P.box, P.elev, P.origin, getattr(_s, "md", None),
@@ -3651,7 +3652,8 @@ def _geo_skin_build(aid, lat, lon, zoom, gx, gy, out_dir, vfs_dir, sidewalks, li
     mark("mesh")
     if not lift:                    # (detail mode, the road lift over the drawn block: the block draws the squares)
         mesh = _with_plazas(mesh, frame, bbox, elev, origin, getattr(_s, "surface", None), quad=quad)
-    mesh = _with_walkways(mesh, frame, bbox, elev, origin, getattr(_s, "md", None), quad=quad)
+    walks = _map_walks(tile.frame, frame, inputs.get("walks") or []) if sidewalks else []
+    mesh = _with_walkways(mesh, frame, bbox, elev, origin, getattr(_s, "md", None), quad=quad, kerb_walks=walks)
     mesh = _with_rail_stations(mesh, frame, bbox, elev, origin, getattr(_s, "md", None), quad=quad,
                                drawn_fn=lambda xy: roadmeshmod.drawn_ground(frame, drawn, xy, q))
     mark("plazas")
@@ -3695,8 +3697,7 @@ def _geo_skin_build(aid, lat, lon, zoom, gx, gy, out_dir, vfs_dir, sidewalks, li
     elif chunks:                    # (no mesh: the mod's DecalRoads, as an anchor tile's)
         data["chunks"] = [dict(c, n=np.asarray(c["n"]).tolist()) if c.get("n") is not None else c
                           for c in chunks if not c.get("tube_only") and not c.get("tri") and not c.get("puddle")]
-    walks = _map_walks(tile.frame, frame, inputs.get("walks") or []) if sidewalks else []
-    if walks:
+    if walks:          # (mapped above, before the walkways)
         def walk_ground(x, y):
             return roadmeshmod.drawn_ground(frame, drawn, np.c_[x, y], q)
 
@@ -4515,9 +4516,11 @@ def _with_plazas(mesh, frame, box, elev, origin, surface, quad=None):
         return mesh
 
 
-def _with_walkways(mesh, frame, box, elev, origin, md, quad=None):
+def _with_walkways(mesh, frame, box, elev, origin, md, quad=None, kerb_walks=None):
     """The road mesh with the tile's park alleys, footpaths and cycleways drawn (walkways.py, task 029), the tile's own
-    triangles only, none on the road mesh or a drive road. quad as _with_plazas'. No path: the mesh as it was."""
+    triangles only, none on the road mesh, a drive road or the road mesh's own sidewalks (kerb_walks: roads.build_tile's
+    walk records in this frame). quad as _with_plazas'. No path: the mesh as it was."""
+    import roads as roadsmod
     import walkways
     if md is None or not walkways.ON:
         return mesh
@@ -4535,7 +4538,8 @@ def _with_walkways(mesh, frame, box, elev, origin, md, quad=None):
             P, T = np.asarray(mesh[0], np.float64), np.asarray(mesh[1], np.int64)
             cover = (P[T][:, :, :2] + np.asarray(origin, np.float64)[:2]).reshape(-1, 6)
         import plazas
-        wm = walkways.mesh(frame, tuple(box), walks, elev, origin, cover, data.drives)
+        kerbs = walkways.kerb_lines(kerb_walks, roadsmod.SIDEWALK["w"]) if kerb_walks else ()
+        wm = walkways.mesh(frame, tuple(box), walks, elev, origin, cover, data.drives, kerbs)
         log.info("walkways: %s in the tile at %s: %d triangles (read %.2f s, mesh %.2f s)",
                  {r: sum(1 for w in walks if w.role == r and w.meshed) for r in sorted({w.role for w in walks})},
                  tuple(round(float(v)) for v in box[:2]), 0 if wm is None else len(wm[1]),
