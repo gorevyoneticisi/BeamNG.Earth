@@ -61,12 +61,13 @@ class _Found(unittest.TestCase):
 class BridgeRangesTest(_Found):
     def setUp(self):
         super().setUp()
-        self.old = (roadz.PROVIDER, os.environ.pop("BNGE_PLAN_RUN", None), revisit.CACHE_DIR)
-        revisit.CACHE_DIR = None        # (the fork reads the lidar gaps always: no LIDAR_GAPS_ON switch, #118)
+        self.old = (roadz.PROVIDER, roads.LIDAR_GAPS_ON, os.environ.pop("BNGE_PLAN_RUN", None), revisit.CACHE_DIR)
+        revisit.CACHE_DIR = None
+        roads.LIDAR_GAPS_ON = False
         roads._FACTS_MEM.clear()
 
     def tearDown(self):
-        roadz.PROVIDER, run, revisit.CACHE_DIR = self.old
+        roadz.PROVIDER, roads.LIDAR_GAPS_ON, run, revisit.CACHE_DIR = self.old
         if run is not None:
             os.environ["BNGE_PLAN_RUN"] = run
         roads._FACTS_MEM.clear()

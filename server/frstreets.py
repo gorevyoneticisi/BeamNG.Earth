@@ -15,7 +15,6 @@ import frroadmesh
 
 def place(frame, roads, box, country_at, mesh, names=None, ground=None, obstacles=None, decks=()):
     import furniture as f
-    import roads as roads_
     from roadphones import on_highways
     from signplacement import Context, arm_line, pavement, span
 
@@ -28,9 +27,9 @@ def place(frame, roads, box, country_at, mesh, names=None, ground=None, obstacle
     corners = []
     lines = {}
     paved = None
-    for fid, _, line, _lon, half in roads:      # (its drawn half width a last column: near_road's)
+    for fid, _, line, _ in roads:
         if len(line) > 1:
-            lines.setdefault(fid, []).append(np.c_[np.asarray(line, np.float64)[:, :3], half])
+            lines.setdefault(fid, []).append(np.asarray(line))
 
     def available(p):
         return (
@@ -67,16 +66,15 @@ def place(frame, roads, box, country_at, mesh, names=None, ground=None, obstacle
             line = arm_line(lines, arm)
             if line is None:
                 continue
-            line, half = line[:, :3], line[:, 3]
             if paved is None:
                 paved = pavement(
-                    [(h, ln) for ln, h in roads_.near_blockers(roads)] + [(h, ln) for ln, h in decks]
+                    [(sp.width / 2, ln) for _, sp, ln, _ in roads] + [(h, ln) for ln, h in decks]
                 )
             width, height = frroadmesh.street_layout(name)[2:]
             mix = hashlib.blake2s((str(fid) + name).encode(), digest_size=1).digest()[0] < 140
             point = tangent = wall = None
             if not mix or not obstacles.walls:
-                point, tangent = _post(line, half, width, available, paved, obstacles)
+                point, tangent = _post(line, spec, width, available, paved, obstacles)
             if mix or point is None:
                 for *_, q, out in obstacles.mounts(c, u, width, height, line):
                     a, _, b = span(q, out, width)
@@ -84,7 +82,7 @@ def place(frame, roads, box, country_at, mesh, names=None, ground=None, obstacle
                         wall = (q, out)
                         break
             if point is None and wall is None and mix and obstacles.walls:
-                point, tangent = _post(line, half, width, available, paved, obstacles)
+                point, tangent = _post(line, spec, width, available, paved, obstacles)
             if wall is not None and (mix or point is None):
                 point, out = wall
                 if mesh.excluded(point, width):
@@ -138,10 +136,8 @@ def place(frame, roads, box, country_at, mesh, names=None, ground=None, obstacle
     return posts, records
 
 
-def _post(line, half, width, available, paved, obstacles):
-    """half: the road's drawn half width at each vertex of line (roads.near_road's: its tapers)."""
+def _post(line, spec, width, available, paved, obstacles):
     import furniture as f
-    import roads
     from signplacement import span
 
     length = f._arclen(line)[-1]
@@ -149,13 +145,12 @@ def _post(line, half, width, available, paved, obstacles):
         if s + 1.0 > length:
             break
         pts, tangents = f._at(line, np.array([s, s + 12.0, s - 12.0]))
-        h = float(roads.half_at(line, half, s))
         u = tangents[0]
         normal = np.array([-u[1], u[0]])
         for offset in (1.2, 1.8, 2.5):
             for side in (1.0, -1.0):
                 q = pts[0].copy()
-                q[:2] += normal * side * (h + offset)
+                q[:2] += normal * side * (spec.width / 2 + offset)
                 if not available(q):
                     continue
                 a, _, b = span(q, u, width)

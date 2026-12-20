@@ -573,8 +573,9 @@ def child(a):
     def make_facts(f):
         for i in range(len(f)):
             roads.level_ranges(f, i)
-        roads.road_specs(f, None, bw._s.widths)     # (on the cell's own driving side, #341)
-        roads.road_specs(f, None, None)
+        for lh in (False, True):
+            roads.road_specs(f, None, bw._s.widths, lh)
+            roads.road_specs(f, None, None, lh)
     road_features = {}
     for pass_ in range(PASSES if a.online else 1):
         for k in (keys[::-1] if a.fanout == "reverse" else keys):     # (the schedule's order: the block's process)

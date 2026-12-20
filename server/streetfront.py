@@ -238,10 +238,9 @@ def _access_chunks(walks, paved, green, carriageways):
     if not paved or not roads.ROADS_IN_GROUND:
         return []
     walks = [(np.asarray(w["pts"]), w["w"] / 2) for w in walks]
-    # (carriageways: roads.near_road's, each where it is drawn: its tapers, GitHub fork #411)
-    through = roads.near_blockers([c for c in carriageways if c[1].cls != "service"])
+    through = [(p[:, :2], spec.width / 2) for _, spec, p, _ in carriageways if spec.cls != "service"]
     chunks = []
-    for fid, spec, pts, _lon, half in carriageways:
+    for fid, spec, pts, _ in carriageways:
         if spec.cls != "service" or spec.kind != "paved" or len(pts) < 2:
             continue
         end_points = pts[[0, -1], :2]
@@ -257,9 +256,8 @@ def _access_chunks(walks, paved, green, carriageways):
             continue
         # The service way must actually reach a sidewalk at this end. A
         # parking aisle between two parcels is already painted as ground.
-        reach = roads.half_near(pts, half, access[:-1, :2])
-        if not any(roads._seg_dist_min(walk, p) <= hw + h + .5
-                   for walk, hw in walks for p, h in zip(access[:-1, :2], reach)):
+        if not any(roads._seg_dist_min(walk, p) <= hw + spec.width / 2 + .5
+                   for walk, hw in walks for p in access[:-1, :2]):
             continue
         for run in roads.cut_outside(access, through, .5, min_piece=1.):
             chunks.append(roads._chunk(roads.look_of(spec, fid), spec.width, run))
@@ -311,17 +309,14 @@ def _outside_side(line, carriageways):
     """Side away from the street for a separately mapped sidewalk, in either OSM direction."""
     import furniture
     middle = line[len(line) // 2, :2] if len(line) > 2 else line[:, :2].mean(axis=0)
-    import roads
     closest = None
-    for _, spec, road, _lon, half in carriageways:
+    for _, spec, road, _ in carriageways:
         if spec.cls == "service":
             continue
-        s = furniture._project(road, middle[None])
-        p, d = furniture._at(road, s)
+        p, d = furniture._at(road, furniture._project(road, middle[None]))
         delta = middle - p[0, :2]
         distance = dnp.norm(delta)
-        h = float(roads.half_at(road, half, s)[0])      # (where it is drawn: its tapers)
-        if not h - .3 <= distance <= h + 7.:
+        if not spec.width / 2 - .3 <= distance <= spec.width / 2 + 7.:
             continue
         if closest is None or distance < closest[0]:
             closest = distance, delta
@@ -340,7 +335,7 @@ def widen_walks(walks, photo, buildings, excluded, barriers, carriageways):
         return False
     frontage = _walls(buildings, barriers)
     limits = _walls(list(buildings) + excluded, barriers)
-    road_blocks = roads._blocker_segments(roads.near_blockers(carriageways))
+    road_blocks = roads._blocker_segments([(line[:, :2], spec.width / 2) for _, spec, line, _ in carriageways])
     changed = False
     for walk in walks:
         if ("pts" not in walk or not walk.get("europe") or walk.get("detached") or walk.get("median")
@@ -377,12 +372,12 @@ def _road_edges(carriageways, box):
     import europewalks
     import roads
 
-    for fid, spec, points, _lon, half in carriageways:
+    for fid, spec, points, _ in carriageways:
         if (spec.cls not in europewalks.STREETS or spec.kind != "paved" or spec.link or spec.median
                 or not (spec.urban or spec.street and spec.street.village)):
             continue
         for side in (1, -1):
-            edge = roads.offset_polyline(points, side * half)
+            edge = roads.offset_polyline(points, side * spec.width / 2)
             for piece in roads.clip_polyline(edge, *box):
                 yield {"pts": piece, "side": side, "w": 0., "fid": fid, "road_edge": True}
 
@@ -390,17 +385,15 @@ def _road_edges(carriageways, box):
 def _street_edge_distance(points, carriageways):
     import furniture
 
-    import roads
     distance = np.full(len(points), np.inf)
-    for _, spec, road, _lon, half in carriageways:
+    for _, spec, road, _ in carriageways:
         if spec.cls == "service":
             continue
         lo, hi = road[:, :2].min(axis=0) - 9., road[:, :2].max(axis=0) + 9.
         near = np.flatnonzero(np.all((points >= lo) & (points <= hi), axis=1))
         if len(near):
-            s = furniture._project(road, points[near])
-            p, _ = furniture._at(road, s)
-            gap = np.abs(dnp.norm(p[:, :2] - points[near], axis=1) - roads.half_at(road, half, s))
+            p, _ = furniture._at(road, furniture._project(road, points[near]))
+            gap = np.abs(dnp.norm(p[:, :2] - points[near], axis=1) - spec.width / 2)
             distance[near] = np.minimum(distance[near], gap)
     return distance
 
@@ -503,10 +496,10 @@ def chunks(frame, walks, buildings, lots, carriageways, drives, box, *, shops=()
     walls = _walls(targets)
     hard_walls = _walls(list(shops) + paved)
     green_walls = _walls(green, barriers)
-    street_sides = [roads.offset_polyline(p, side * half)[:, :2]
-                    for _, spec, p, _lon, half in carriageways if spec.cls != "service" for side in (1, -1)]
+    street_sides = [roads.offset_polyline(p, side * spec.width / 2)[:, :2]
+                    for _, spec, p, _ in carriageways if spec.cls != "service" for side in (1, -1)]
     street_walls = _walls([], street_sides)
-    bands = [(p, half) for _, _spec, p, _lon, half in carriageways]
+    bands = [(p, spec.width / 2) for _, spec, p, _ in carriageways]
     bands += [(np.asarray(d["n"], np.float64), float(d["w"]) / 2) for d in (*drives, *access)]
     explicit_outlines = {id(rings[0]) for rings, _ in explicit}
     reserved = [ring for ring in paved if id(ring) not in explicit_outlines]
@@ -626,7 +619,7 @@ def widen_city_walks(walks, targets, rings, excluded, barriers, carriageways):
         return 0
     frontage = _walls(targets)
     block = _walls(list(excluded), barriers)
-    road_blocks = roads._blocker_segments(roads.near_blockers(carriageways))
+    road_blocks = roads._blocker_segments([(line[:, :2], spec.width / 2) for _, spec, line, _ in carriageways])
     n = 0
     for walk in walks:
         if ("pts" not in walk or walk.get("detached") or walk.get("median") or walk.get("mapped")
@@ -696,7 +689,7 @@ def city_frontage(frame, tx, ty, md, walks, rings, items, carriageways, dense, z
         shapes.extend((r, 0, True) for r in (*areas[0], *areas[1]))
         shapes.extend((line, False, False) for line in barriers)
         # Paired carriageway edges, including parking aisles and garage access.
-        for line, half in ([(p, h) for _, _sp, p, _lon, h in carriageways] +
+        for line, half in ([(p, sp.width / 2) for _, sp, p, _ in carriageways] +
                            [(np.asarray(ch["n"], np.float64), ch["w"] / 2) for ch in drives if len(ch.get("n", ())) > 1]):
             for offset in (-half, half):
                 shapes.append((roads.offset_polyline(line, offset), False, False))

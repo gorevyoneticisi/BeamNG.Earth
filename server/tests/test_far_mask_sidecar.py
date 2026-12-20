@@ -451,7 +451,7 @@ class SidecarSitesTest(unittest.TestCase):
                     if ext not in exts:
                         continue
                     path = os.path.join(dp, fn)
-                    rel = os.path.relpath(path, root).replace(os.sep, "/")     # (SITES' keys: "/" on Windows too)
+                    rel = os.path.relpath(path, root)
                     where = None
                     with open(path, encoding="utf-8", errors="replace") as f:
                         for line in f:

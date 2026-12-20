@@ -3,7 +3,7 @@
 
     python3 tools/package.py [--out DIR] [--beammp]
 
-The zip has one top folder, BeamNG.Earth-<VERSION>/, with the mod, the server (no tests, no evals, no
+The zip has one top folder, BeamNG.Earth-<VERSION>/, with the mod, the server (no tests, no
 __pycache__), the installer and launchers, and the player docs. The version is the VERSION file.
 
 --beammp also builds dist/BeamNG.Earth-BeamMP-Server-<VERSION>.zip: unzipped into a BeamMP server's folder it adds
@@ -42,7 +42,7 @@ STOREFRONT_RUNTIME = [
 ] + [
     "tools/fonts/DejaVuSans-Bold.ttf", "tools/fonts/DejaVu-LICENSE.txt",
 ]
-SKIP_DIRS = {"__pycache__", "tests", "evals", ".git", "backups", "probes", "research", ".venv", "dist"}
+SKIP_DIRS = {"__pycache__", "tests", ".git", "backups", "probes", "research", ".venv", "dist"}
 SKIP_EXT = {".pyc", ".pyo", ".log", ".swp"}
 EXECUTABLE = {"run_server.sh", "install.py", "start.py"}
 

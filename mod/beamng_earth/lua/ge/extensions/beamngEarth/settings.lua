@@ -271,11 +271,13 @@ M.SCHEMA = {
   expRoadBumps = { kind = 'bool', default = false, label = 'Bumpy road surfaces' },
   expRoughDirt = { kind = 'bool', default = false, label = 'Rough dirt roads' },
   expWearStrips = { kind = 'bool', default = false, label = 'Tyre polish, crack networks and manholes' },
+  expGradeGuard = { kind = 'bool', default = false, label = 'Road steepness limit' },
   expTerrainBumps = { kind = 'bool', default = false, label = 'Rougher land off the roads' },
   expRoadFollow = { kind = 'bool', default = false, label = 'Roads follow the land' },
   expCliffWalls = { kind = 'bool', default = true, label = 'Rock faces in deep road cuts' },
   expTunnelLids = { kind = 'bool', default = false, label = 'Ground over shallow tunnels' },
   expSubseaTunnels = { kind = 'bool', default = false, label = 'More undersea tunnels' },
+  expAiTunnels = { kind = 'bool', default = false, label = 'Traffic through tunnels' },
   expRailCollide = { kind = 'bool', default = false, label = 'Solid railway rails' },
   expCatenary = { kind = 'bool', default = false, label = 'Overhead railway wires' },
   expRailCrossings = { kind = 'bool', default = false, label = 'Grouped level crossings' },
@@ -378,8 +380,8 @@ M.ORDER = { 'quality', 'naturalCliffs', 'cliffRoadCuts', 'cliffDetail', 'cliffTe
   'devMapKm',
   -- (the Experimental page's: server/experimental.py FEATURES, in its order; roadSigns is above)
   'expStorefronts', 'expNlRoadSigns', 'expRoadRevamp', 'expSurfaceOverlay', 'expNewSidewalks', 'expEuScenery', 'expDropRails', 'expEntranceFlares', 'expPriorityStops', 'expRoadBumps', 'expRoughDirt',
-  'expWearStrips', 'expTerrainBumps', 'expRoadFollow', 'expCliffWalls', 'expTunnelLids', 'expSubseaTunnels',
-  'expRailCollide', 'expCatenary', 'expRailCrossings', 'expRailTunnels', 'expRailCurves', 'expWatertight',
+  'expWearStrips', 'expGradeGuard', 'expTerrainBumps', 'expRoadFollow', 'expCliffWalls', 'expTunnelLids', 'expSubseaTunnels',
+  'expAiTunnels', 'expRailCollide', 'expCatenary', 'expRailCrossings', 'expRailTunnels', 'expRailCurves', 'expWatertight',
   'expCanadaLidar', 'expStaleRevisit', 'expWinter', 'expWetRoads', 'expPuddlesV2',
   'expLeafCycle', 'expLocalSnow', 'expLocalRoadState' }
 
@@ -477,9 +479,8 @@ values = defaults() -- until load(): the defaults (= today's behaviour)
 -- always on since the user's 2026-10-25 "make gas station always enabled and remove the toggle"; framePacing: the
 -- engine patch dtsmooth keeps game speed steady instead, 2026-11-11 "make consistent performance the default";
 -- expGenGround: the Experimental "Generated ground" is the default since 2026-11-27, the Graphics page's groundSource;
--- expAiTunnels: the Experimental "Traffic through tunnels", the AI drives through every tunnel built since 2026-12-03,
--- GitHub fork #242; expPlRoadSigns: Poland's signs left the Experimental page, PR #1485)
-M.RETIRED = { expPlRoadSigns = true, gasStations = true, framePacing = true, expGenGround = true, expAiTunnels = true }
+-- expPlRoadSigns: Poland's signs left the Experimental page, PR #1485)
+M.RETIRED = { expPlRoadSigns = true, gasStations = true, framePacing = true, expGenGround = true }
 
 -- The settings the world server reads only at its start (the page's "Restart world server": server srvrestart.view's
 -- keys, SERVER_KEYS + SUPERVISOR_KEYS + cliffsettings.KEYS + experimental.IDS, and the memory limit, budget.py;
@@ -491,8 +492,8 @@ M.RESTART_KEYS = { 'groundGrid', 'groundSource', 'seasonDate', 'serverCores', 's
   'serverBorrowCores',
   'maxRamGb', 'naturalCliffs', 'cliffRoadCuts', 'cliffDetail', 'cliffTextures', 'expStorefronts', 'roadSigns', 'expNlRoadSigns',
   'expRoadRevamp', 'expSurfaceOverlay', 'expNewSidewalks', 'expEuScenery', 'expDropRails', 'expEntranceFlares',
-  'expPriorityStops', 'expRoadBumps', 'expRoughDirt', 'expWearStrips', 'expTerrainBumps',
-  'expRoadFollow', 'expCliffWalls', 'expTunnelLids', 'expSubseaTunnels', 'expRailCollide',
+  'expPriorityStops', 'expRoadBumps', 'expRoughDirt', 'expWearStrips', 'expGradeGuard', 'expTerrainBumps',
+  'expRoadFollow', 'expCliffWalls', 'expTunnelLids', 'expSubseaTunnels', 'expAiTunnels', 'expRailCollide',
   'expCatenary', 'expRailCrossings', 'expRailTunnels', 'expRailCurves', 'expWatertight', 'expCanadaLidar',
   'expStaleRevisit', 'expWinter', 'expWetRoads', 'expPuddlesV2', 'expLeafCycle', 'expLocalSnow', 'expLocalRoadState' }
 M.SAVE_FAILED = 'the settings file could not be written: the change is not kept'

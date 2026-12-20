@@ -434,11 +434,8 @@ class Batter(unittest.TestCase):
         off = plancache.plans_format()
         grading.BATTER_ON = True
         on = plancache.plans_format()
-        # (its own segment of the key and nothing else changed; where it stands among the others is the key's order:
-        # with the shapes on by default it is followed by their .sh2 segment)
-        self.assertNotIn("bv3", off.split("."))
-        self.assertEqual(on.split(".").count("bv3"), 1)
-        self.assertEqual(on.replace(".bv3", "", 1), off)
+        self.assertFalse(off.endswith(".bv3"))
+        self.assertEqual(on, off + ".bv3")
 
     def test_bins_and_today_where_it_weighs(self):
         # batter.rs meets each bin's segments nearest first (stopping at today's weight 1) and grade_points makes

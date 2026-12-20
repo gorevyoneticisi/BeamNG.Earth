@@ -230,7 +230,7 @@ def pyinstaller(work, ico, onefile, ver=None, boot=None):
     cmd += ["--add-data", f"{os.path.join(work, npyguard.FROZEN_FILE)}{SEP}."]
     cmd += ["--onefile"] if onefile else ["--onedir"]
     if IS_WIN:
-        vf, mf = version_files(work, ver or version())      # (no ver given: the VERSION file's)
+        vf, mf = version_files(work, ver)
         cmd += ["--version-file", vf, "--manifest", mf]
     from package import STOREFRONT_RUNTIME
     for rel in STOREFRONT_RUNTIME:

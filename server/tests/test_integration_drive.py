@@ -752,7 +752,14 @@ class DriveBase(unittest.TestCase):
                     stats["far_done"].append((m["count"], len(far.eager_keys())))
 
         def pump(until_wall):
-            c.pump(until_wall, handle)          # (polled: a socket wait overshoots Windows' timer tick, #458)
+            while True:
+                try:
+                    m = c.recv(max(until_wall - time.monotonic(), 0.0005))
+                except TimeoutError:
+                    if time.monotonic() >= until_wall:
+                        return
+                    continue
+                handle(m)
 
         # --- commits (core.lua commitTeleport / commitTerrain / commitRebase) -----------------
         def send_commits(aid, cx, cy):
@@ -1699,7 +1706,13 @@ class FollowDrive512Test(unittest.TestCase):
         while driven < distance:
             out["frames"] += 1
             clock += self.DT
-            client.pump(wall0 + clock, handle)  # real time: the server's latency is the real one (#458)
+            while True:                         # real time: the server's latency is the real one
+                try:
+                    handle(client.recv(max(0.0005, wall0 + clock - time.monotonic())))
+                except TimeoutError:
+                    break
+                if time.monotonic() >= wall0 + clock:
+                    break
             x, y = x + vx * self.DT, y + vy * self.DT
             driven += speed * self.DT
             out["fast_frames"] += modsim.follow_mode(vx, vy, size)[2] > 0
