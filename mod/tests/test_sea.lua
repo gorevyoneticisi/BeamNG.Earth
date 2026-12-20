@@ -45,6 +45,22 @@ local t0 = b[sea.PREFIX .. '512_0_0']
 T.check(t0 and t0.pos.x == 256 and t0.pos.z == 0 and t0.scale.x == 512 + sea.TILE_OVERLAP_M and t0.scale.z == sea.DEPTH_M,
   'surface at the position, the tile\'s size, DEPTH_M deep')
 T.check(t0.canSave == false and t0.fields.baseColor ~= nil and t0.fields.rotation ~= nil, 'not saved, styled, tilted')
+-- the engine's axis-angle field turns by the standard rotation of minus its angle (BeamNG's quaternion sense): the tile's up
+-- axis so turned is the local vertical (nx, ny, nz) of a tile east and of one north of the anchor (2026-12-20: inverted)
+local function engineUp(field)
+  local ax, ay, az, deg = field:match('^(%S+) (%S+) (%S+) (%S+)$')
+  ax, ay, az = tonumber(ax), tonumber(ay), tonumber(az)
+  local a = -math.rad(tonumber(deg))
+  local c, s = math.cos(a), math.sin(a)
+  -- Rodrigues on (0, 0, 1): v c + (k x v) s + k (k . v)(1 - c)
+  return ay * s + ax * az * (1 - c), -ax * s + ay * az * (1 - c), c + az * az * (1 - c)
+end
+for _, nn in ipairs({ { 0.0015, 0 }, { 0, 0.0015 }, { -0.001, 0.0007 } }) do
+  local ux, uy, uz = engineUp(sea.tiltField({ nx = nn[1], ny = nn[2] }))
+  T.check(math.abs(ux - nn[1]) < 1e-7 and math.abs(uy - nn[2]) < 1e-7 and uz > 0.99,
+    string.format('a tile tilted onto the local vertical (%g, %g)', nn[1], nn[2]))
+end
+T.check(sea.tiltField({ nx = 0, ny = 0 }) == nil, 'a level tile has no rotation')
 sea.onMessage({ type = 'sea', anchorId = 1, tiles = { six[1], tile('L512_0_0_895', 256, 256, 89.5, 512) } })
 sea.update(1, player)
 local lake = blocks()[sea.PREFIX .. 'L512_0_0_895']
