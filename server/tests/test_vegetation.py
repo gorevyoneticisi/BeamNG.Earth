@@ -1881,3 +1881,11 @@ class NzLeafPriorTest(unittest.TestCase):
     def test_cells_from_before_the_fix_not_read(self):
         """Cells built while New Zealand still dropped the leaf prior (the S2 draft's VERSION 34) are not read."""
         self.assertGreaterEqual(veg.VERSION, 35)
+
+
+class HedgerowGroupsTest(unittest.TestCase):
+    def test_cypress_and_olive_groups_in_vegetation(self):
+        self.assertEqual(veg.GROUPS[veg.G_CYPRESS], "cypress")
+        self.assertEqual(veg.GROUPS[veg.G_OLIVE], "olive")
+        self.assertIn(veg.G_CYPRESS, veg.AUDIO_SOUND)
+        self.assertIn(veg.G_OLIVE, veg.AUDIO_SOUND)

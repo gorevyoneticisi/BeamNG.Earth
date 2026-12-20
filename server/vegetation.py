@@ -48,7 +48,7 @@ import walkways
 
 log = logging.getLogger("earthd.vegetation")
 
-VERSION = 36          #(the cached cells hold their groups: 14 for the regional rules of GitHub #110; 16: the roads'
+VERSION = 37          #(the cached cells hold their groups: 14 for the regional rules of GitHub #110; 16: the roads'
                       # drawn widths and sidewalks kept clear; 17: BC's lidar canopy heights, mapdata's canopy layer 2;
                       # 18: the rounded junction corners kept clear, roadcorners.py; 19: one tree per flat crown,
                       # thin_tops; 20: none on or beside a bridge deck, _mask_decks; 21: orchard rows, canopy trees
@@ -66,7 +66,8 @@ VERSION = 36          #(the cached cells hold their groups: 14 for the regional 
                       # 33: a bus station's drive lanes cleared at the map's width, not by which station tile this
                       # process built first, and the key holds germanroads.VERSION (its specs clear the trees), tq410;
                       # 34: New Zealand's own mix of trees and bushes, nz_groups; 35: NZ keeps a forest's leaf type,
-                      # _leaf_typed; 36: fewer untyped conifers in predominantly deciduous woods)
+                      # _leaf_typed; 36: fewer untyped conifers in predominantly deciduous woods; 37: France's mapped hedgerows,
+                      # BD TOPO haie, PR #1425)
                       # with BNE_PARKS on (default) the cells live in "v<VERSION>+parks": none on park paths and the calm
                       # park understory, walkways.py (a suffix, so a bump of the number stays the owner's of the number))
 PARKS_KEY = "+parks"           # the cache folder's suffix while BNE_PARKS is on (v<VERSION>+parks)
@@ -513,6 +514,8 @@ class Vegetation:
         self.dir = os.path.join(cache_dir, "vegetation", f"v{VERSION}{PARKS_KEY if walkways.ON else ''}") if cache_dir else None
         fetcher = getattr(md, "fetcher", None)
         self._sr16 = norway_sr16.Source(fetcher, cache_dir) if norway_sr16.ON and fetcher is not None else None
+        import bdtopo                   # (France's mapped hedgerows, BD TOPO haie: PR #1425)
+        self.haie = bdtopo.HaieSource(cache_dir or getattr(md, "cache_dir", None), getattr(md, "fetcher", None))
         self._mem = OrderedDict()       # (folder, x, y) -> Items (_folder: the inputs' key)
         self._short_at = {}             # the _mem keys built short (_short): time.monotonic() when built
         self._lock = threading.Lock()
@@ -919,6 +922,16 @@ class Vegetation:
             tops |= moved
         solid = blocked.copy()              # (buildings, water, decks: no mapped tree there, natural_trees)
         blocked |= road
+        import bdtopo
+        haie_items, hedge_mask = _empty(), None
+        if bdtopo.ON and bdtopo.covers(cd.bounds):
+            haie_src = getattr(self.md, "haie", None) or getattr(self, "haie", None)
+            if haie_src is not None:
+                h_recs = haie_src.load(key)
+                if h_recs is not None and h_recs.n > 0:
+                    haie_items, hedge_mask = bdtopo.haie_items(h_recs, chm, hs, blocked, cd.bounds)
+                    if hedge_mask is not None:
+                        tops &= ~hedge_mask
         jj, ii = np.nonzero(tops)
         # one top per crown (flat crowns had several); a crown's radius in pixels as at MERC_REF_LAT (chm.dx / k), and
         # equal heights (a canopy raster upsampled into flat plateaus) ranked by a hash of the global pixel, not by
@@ -1021,8 +1034,12 @@ class Vegetation:
             got = natural.ground_codes([own_land])
             if got:
                 nat_ground = natural.code_raster(got, h.shape, (chm.x0, chm.y0, chm.dx, chm.dy))
-        scatter = self._scatter(cd, lc, blocked | paved | orchard | vines, chm, hs, nat_ground, calm=park)
-        edge = self._edge(cd, lc, blocked | orchard | vines | park, road, chm, hs)
+        no_scatter = blocked | paved | orchard | vines           # (and a mapped hedgerow's band, PR #1425)
+        no_edge = blocked | orchard | vines | park
+        if hedge_mask is not None:
+            no_scatter, no_edge = no_scatter | hedge_mask, no_edge | hedge_mask
+        scatter = self._scatter(cd, lc, no_scatter, chm, hs, nat_ground, calm=park)
+        edge = self._edge(cd, lc, no_edge, road, chm, hs)
         bounds = (lon0, lat0, lon1, lat1)
         planted = orchard_items(lu, chm, blocked, bounds)
         hedges = farm_foliage(lu, chm, blocked, bounds)
@@ -1047,11 +1064,12 @@ class Vegetation:
             for part in (planted, hedges, rows):                # (rules on mapped land use: orchards, fields, vines)
                 _sourced(part, S.S_DERIVED, S.S_DERIVED, S.S_DEFAULT)
             _sourced(bales, S.S_PRIOR)
+            _sourced(haie_items, S.S_MAPPED)                     # (France's mapped hedgerows)
             extra = [p if p.source is not None else _sourced(p, S.S_MAPPED) for p in extra]
         complete = True
         if self._sr16 is not None and norway_sr16.cell_tag(x, y):
             complete = self._classify_sr16(key, (ex0, ey0, ex1, ey1), tree)
-        result = _concat_all([tree, scatter, edge, planted, hedges, rows, bales] + extra)
+        result = _concat_all([tree, scatter, edge, planted, hedges, rows, bales, haie_items] + extra)
         result.sr16_incomplete = not complete
         return result
 

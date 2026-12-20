@@ -478,6 +478,13 @@ M.CATALOG = {
     { JRI .. 'trees/trees_tropical_2/tro_tree_2_filler', 20.2 }, { JRI .. 'trees/trees_tropical_1/tro_tree_1_huge', 20.6 },
     { JRI .. 'trees/trees_tropical_1/tro_tree_1_filler', 33.0 },
   },
+  -- IGN BD TOPO `haie` hedgerows in Provence / Mediterranean France (server bdtopo.py + vegetation.py)
+  cypress = {
+    { IT .. 'trees/trees_italy/cypress_hedge_3m', 1.65 }, { IT .. 'trees/trees_italy/cypress_tree', 7.0 },
+  },
+  olive = {
+    { IT .. 'trees/trees_italy/olive', 4.0 }, { IT .. 'trees/trees_italy/holm_oak', 11.4 },
+  },
 }
 -- The mapped trees' species (server natural.SPECIES, BNE_NATURAL_TREES: OpenStreetMap's genus / species / leaf type on
 -- natural=tree and tree rows): the stock shapes of that kind, all in folders MATERIALS already loads and all already
