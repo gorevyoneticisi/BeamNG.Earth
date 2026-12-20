@@ -1775,7 +1775,7 @@ def _roads_tile_cached(aid, lat, lon, zoom, tx, ty, out_dir, vfs_dir, sidewalks,
         de = designs.cache_parts(True, geodesy.EnuFrame(lat, lon), designs.tile_reach(roadsmod_tile_bbox(tx, ty)))
     seat = _tile_seat(aid, lat, lon, zoom, (tx, ty), q)
     with revisit.scope() as sign_inputs:
-        polish = plsigns.cache_parts((lat, lon), roadsmod_tile_bbox(tx, ty), rsigns, _s.md)
+        polish = plsigns.cache_parts((lat, lon), roadsmod_tile_bbox(tx, ty), rsigns, getattr(_s, "md", None))
     k = revisit.key("roads", *(() if seat is None else (seat.key,)), *revisit.frame_parts(lat, lon), zoom, tx, ty, bool(sidewalks), float(lift),
                     bool(buildings), bool(left_hand), bool(mph), None if q is None else float(q), bool(gas_stations),
                     _md_versions(bool(buildings)), float(buried), lamp_region, country, *cliff_settings.cache_parts,

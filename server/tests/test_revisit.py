@@ -102,7 +102,8 @@ class RevisitTest(unittest.TestCase):
                         mock.patch.object(roads, "_level_ranges_many", side_effect=AssertionError("made again")):
                     self.assertEqual(roads.road_specs(b_feats), a)
                     self.assertEqual([roads.level_ranges(b_feats, i) for i in range(2)], ra)
-                self.assertEqual(b_feats.__dict__["_road_specs"][(None, None, False)], a)
+                # (the key holds #1595's sidewalk version too)
+                self.assertEqual(b_feats.__dict__["_road_specs"][(None, None, False, roads.SIDEWALK_SIDES_VERSION)], a)
                 self.assertEqual([roads.level_ranges(b_feats, i) for i in range(2)], ra)
                 self.assertEqual(b_feats.__dict__.get("_ranges_state"), "done")
             finally:

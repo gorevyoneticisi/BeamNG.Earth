@@ -82,7 +82,7 @@ FOOTBRIDGES_ON = os.environ.get("BNE_FOOTBRIDGES", "on") != "off"     # (footbri
 # -84.38259), and the Buford-Spring Connector's at Peachtree (33.79905, -84.39162) the same. BNE_FOOT_CLEAR=off: the
 # rail's crossers only, as before. Rail tiles only (earthfast rail_tile_mesh reads foot_clear(), the planning never
 # does): plan-neutral, keyed only when off (revisit.PLAN_NEUTRAL, KEYED_ONLY_OFF; its "off" spellings the same).
-FOOT_CLEAR = os.environ.get("BNE_FOOT_CLEAR", "on").strip().lower() not in ("off", "0", "false", "no")
+FOOT_CLEAR = os.environ.get("BNE_FOOT_CLEAR", "off") == "on"    # (experimental.py's _ON rule: on only when "on")
 
 
 def foot_clear():

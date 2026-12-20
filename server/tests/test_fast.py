@@ -61,7 +61,7 @@ class RequireTest(unittest.TestCase):
         def ef(**kw):
             return types.SimpleNamespace(road_swap_snapshot=lambda: None, ROAD_SWAP_SNAPSHOT_VERSION=2,
                                          FAR_LEASE_ABI=1, **kw)
-        self.assertEqual(fast.MIN_VERSION, 703)
+        self.assertEqual(fast.MIN_VERSION, 707)   # (BeamNG.Earth-Merged)
         self.assertEqual(getattr(fast, "SPECIES_ABI", None), 1)
         for module, ok in ((ef(VERSION=703, SPECIES_ABI=1), True), (ef(VERSION=703), False),
                            (ef(VERSION=703, SPECIES_ABI=2), False), (ef(VERSION=702, SPECIES_ABI=1), False),
@@ -89,7 +89,7 @@ class RequireTest(unittest.TestCase):
         import re
         src = Path(fast.__file__).parents[1] / "native" / "earthfast" / "src"
         self.assertEqual(re.findall(r'm\.add\("VERSION", (\d+)\)', (src / "lib.rs").read_text(encoding="utf-8")),
-                         ["703"])
+                         ["707"])    # (BeamNG.Earth-Merged: 707, the drivability fork reverted)
         self.assertEqual(re.findall(r'm\.add\("SPECIES_ABI", (\d+)\)', (src / "species.rs").read_text(encoding="utf-8")),
                          [str(getattr(fast, "SPECIES_ABI", None))])
 

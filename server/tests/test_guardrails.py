@@ -814,7 +814,7 @@ class GuardrailLaneClearTest(unittest.TestCase):
     def ground_road(xy, width=12.0, z=0.0):
         spec = roads.Spec(width=width, kind="paved", urban=False, cls="motorway", oneway=True)
         xy = np.asarray(xy, np.float64)
-        return roads.near_road("road", spec, np.column_stack((xy, np.full(len(xy), z))), 0.0)  # (the road fork's rows carry the drawn half widths)
+        return ("road", spec, np.column_stack((xy, np.full(len(xy), z))), 0.0)
 
     @staticmethod
     def level(road):
