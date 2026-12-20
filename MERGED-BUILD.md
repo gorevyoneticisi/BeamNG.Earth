@@ -157,3 +157,32 @@ The later PRs stay; what they had been adapted to on the fork was put back on de
 4-field road rows, readyAround with #1780's decksOnly, #1556's platform rule without the track bed). earthfast VERSION
 and fast.MIN_VERSION are 707 so the fork's 706 module, whose kernels have other signatures, never loads. The fork can
 come back later as a revert of the revert, once its solve is fast enough.
+
+## Piers through lower decks, and the deck solve's cost (2026-12-20)
+
+At a Yokohama interchange (35.43644 N, 139.66574 E) an upper expressway's pier stood through the ramp under it.
+roadmesh._piers_clear did drop such piers, but it looked only at the deck chunks the deck mesh draws itself: with
+BNE_ROADSYS=surface (the road revamp switch) the road system draws the decks and their chunks are hidden ("rs_hide"),
+so the check saw none of them; it also measured to a deck's nearest point, not its segments, which misses a shaped
+deck's long straight rows. Now:
+
+- roads.pier_sites takes the decks round the part (BridgeProfiles._pier_decks: the chain's own parts at their solved
+  heights, the cells' other bridge parts by map level) and moves a pier along its span off them, as it does off a road
+  under it, or leaves it out. BNE_PIER_DECKS=off: as before.
+- roadmesh._piers_clear tests each pier's footprint across its deck against every deck chunk of the tile and its
+  context, the hidden ones included, by segment (roads.pier_hits_deck).
+- Not covered: railway bridges' piers (earthfast rail_pier_sites keeps them off ground roads and footways only).
+
+The road tiles' slow stages there were the bridge chains' height solve (about two thirds of the stack samples of the
+road processes), with two parts of it doing quadratic work on long decks:
+
+- dnp.convolve: a moving average (roads._curve_try's vertical curves, windows up to 1,600 m) summed every window
+  in full, an (n, m) temporary of 60-190 MB a call; now from one running sum (dnp._box). 27 ms to 0.09 ms for a 3 km
+  deck's window, the heights within 1e-10 m.
+- roads._ground_envelope: the whole (n, n) table in blocks, ~210 ms a call on a 3 km chain, twice per part per
+  solve; now earthfast.deck_tents' two sweeps (a straight fall) or a parabola envelope (the crest floor), 0.2-2.6 ms,
+  the same values (the parabolas' bit for bit, the straight fall's within 1e-13 m). BNE_ENVELOPE_FAST=off: the table.
+- roads.pier_sites tests the road segments near the part only (it tested every road of the chain's cells for every
+  pier candidate); same answers.
+
+The cache key holds the server's code, so after this update every place is built again on its first visit.

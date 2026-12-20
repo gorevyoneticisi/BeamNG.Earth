@@ -2197,6 +2197,7 @@ def deck(chunks, origin, piers=(), context=(), beams=(), ground=(), parapets=Non
     test, drawn or not (with the roads painted into the ground the chunks have none). railing_decks: {the parapet runs'
     "deck" id: in town} drawn as a concrete cap with a guard rail (not in town) and a railing instead (bridgerailings,
     BNE_BRIDGE_RAILINGS; a set: none in town). Pure."""
+    pier_decks = _pier_decks(list(chunks) + list(context)) if piers else []
     chunks, context = _slab_chunks(_shown(chunks)), _slab_chunks(_shown(context))
     railing_decks = railing_decks if isinstance(railing_decks, dict) else dict.fromkeys(railing_decks or (), False)
     junctions = _junction_surfaces(chunks, context)
@@ -2364,7 +2365,7 @@ def deck(chunks, origin, piers=(), context=(), beams=(), ground=(), parapets=Non
     if tops:                # (the tops of a deck's pieces closed together: their shared end rows weld, no wall between)
         P, T, UV, M = _slabs_from_tops(P, T, UV, M, tops, side)
         nv = sum(len(a) for a in P)
-    for p in _piers_clear(piers, rb):
+    for p in _piers_clear(piers, pier_decks):
         _pier(p, origin, P, T, UV, M, side)
         nv = sum(len(a) for a in P)
     for pad in pads:                # (junction pads on bridges: roads.deck_pads; their rim's railings)
@@ -2568,26 +2569,44 @@ def _pad(ring, centre, origin, P, T, UV, M, top, side, field=None):
     M.append(np.full(2 * k, side))
 
 
-def _piers_clear(piers, rb):
-    """The piers that cross no other deck under their top: a pier of the Queensboro Bridge's upper roadway stood on
-    the ground through the lower one, across its lanes (the user, 2026-10-17: "objects blocking the bridge road")."""
-    if not piers or not rb:
+def _pier_decks(chunks):
+    """[(xy (k, 2), half width, z (k,), False)] of the fixed (bridge) deck chunks of chunks, tunnels left out, for
+    _piers_clear (roads.pier_hits_deck's decks): the hidden ones too ("rs_hide", BNE_ROADSYS=surface: the road system's
+    faces draw them, at the same heights)."""
+    out = []
+    for c in chunks:
+        if not c.get("deck") or not c.get("fixed") or c.get("tunnel"):
+            continue
+        n = np.asarray(c.get("n", ()), np.float64)
+        if n.ndim != 2 or len(n) < 2 or n.shape[1] < 3 or not np.isfinite(n[:, :3]).all():
+            continue
+        w = c.get("ws", c.get("w", 0.0))
+        half = float(np.max(np.asarray(w, np.float64))) / 2 + PARAPET_W
+        out.append((n[:, :2], half, n[:, 2], False))
+    return out
+
+
+def _piers_clear(piers, decks):
+    """The piers that cross no other deck under their top (decks: _pier_decks'): a pier of the Queensboro Bridge's
+    upper roadway stood on the ground through the lower one, across its lanes (the user, 2026-10-17: "objects blocking
+    the bridge road"). The pier's whole footprint across its deck (roads.pier_across) against each deck's segments (the
+    nearest of its points alone missed a shaped deck's long straight rows), the decks the road system draws included
+    (rs_hide: left out, every expressway pier in Yokohama stood through the ramps under it, 2026-12-20)."""
+    if not piers or not decks:
         return list(piers)
-    lines = [(((l + r) / 2), float(np.median(dnp.hypot(*(l - r).T))) / 2 + PARAPET_W, z) for (l, r, v, m, layer, z), c in rb
-             if not c.get("tunnel")]
+    import roads
     out = []
     for p in piers:
         x, y, ux, uy, zt, zb, width = p[:7]
-        q = np.array([x, y])
-        reach = float(np.clip(0.7 * width, 2.5, 14.0)) / 2 + PIER_T
-        hit = False
-        for mid, hw, z in lines:
-            d = dnp.hypot(*(mid - q).T)
-            k = int(np.argmin(d))
-            if d[k] < hw + reach and z[k] < zt - 1.0:       # a deck below the pier's top, across its footprint
-                hit = True
-                break
-        if not hit:
+        thick = p[7] if len(p) > 7 else None
+        if thick is not None:
+            ac, ht = float(width) / 2, float(thick) / 2
+        else:
+            ac, ht = roads.pier_across(float(width), zt - zb), PIER_T / 2 + 0.3
+        m = max(3, int(ac / 0.75) + 1)
+        nrm = np.array([-uy, ux], np.float64)
+        foot = np.array([x, y], np.float64)[None] + nrm[None] * np.linspace(-ac, ac, m)[:, None]
+        if not roads.pier_hits_deck(foot, ht, zt, zb, decks):
             out.append(p)
     return out
 

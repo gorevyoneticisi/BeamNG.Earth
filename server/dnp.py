@@ -206,8 +206,15 @@ def norm(x, ord=None, axis=None, keepdims=False):  # noqa: A002 (numpy's name)
     return np.linalg.norm(x, ord, axis, keepdims)
 
 
+BOX_MIN = 16    # a kernel of this many equal weights or more (a moving average): convolve sums it from running sums
+
+
 def convolve(a, v, mode="full"):
-    """np.convolve (1-D) as each window's products summed in a fixed order."""
+    """np.convolve (1-D) as each window's products summed in a fixed order. A kernel of BOX_MIN or more equal weights
+    (a moving average) is summed from running sums in a fixed order instead (_box): O(n) where the window sums were
+    O(n m) time and an (n, m) temporary (a long deck's vertical curves, roads._curve_try: windows of up to 1600 points
+    over 3000, a third of the road tiles' build time at a Yokohama interchange, 2026-12-20). Within a few ulps of
+    the window sums either way."""
     a, v = np.asarray(a, np.float64).ravel(), np.asarray(v, np.float64).ravel()
     if len(v) > len(a):
         a, v = v, a
@@ -216,8 +223,19 @@ def convolve(a, v, mode="full"):
         raise ValueError("v cannot be empty")
     left, right = {"full": (m - 1, m - 1), "same": (m // 2, m - 1 - m // 2), "valid": (0, 0)}[mode]
     ap = np.concatenate([np.zeros(left), a, np.zeros(right)]) if left or right else a
+    if m >= BOX_MIN and len(ap) >= m and v[0] != 0.0 and (v == v[0]).all() and np.isfinite(ap).all():
+        return _box(ap, m, float(v[0]))
     w = sliding_window_view(ap, m)
     return np.add.reduce(w * v[::-1], axis=-1) if len(w) else np.zeros(0)
+
+
+def _box(ap, m, v0):
+    """Each window of m values of ap (finite) summed and times v0: from one running sum (np.cumsum: a sequential
+    accumulate, the same order on every platform) of ap less its middle value, so the sums stay small."""
+    c = float(ap[len(ap) // 2])
+    cs = np.zeros(len(ap) + 1)
+    np.cumsum(ap - c, out=cs[1:])
+    return (cs[m:] - cs[:-m]) * v0 + c * m * v0
 
 
 def _real(a, what):
