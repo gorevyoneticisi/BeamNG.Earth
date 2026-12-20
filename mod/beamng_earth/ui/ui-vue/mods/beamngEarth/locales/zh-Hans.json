@@ -920,7 +920,7 @@
   "settings.item.rings.name": "范围圈",
   "settings.item.roadDetail.desc": "使用游戏自带贴花表现道路磨损。基本添加混凝土接缝和乡村道路草边。完整还添加裂缝、修补、破损道路坑洼、停车场油污和秋季落叶。随道路一起绘制，无额外物体。关闭最省资源。需要开启道路。",
   "settings.item.roadDetail.name": "路面细节",
-  "settings.item.roadSigns.desc": "默认开启，仍在测试。根据乌克兰、捷克、波兰和德国的道路数据布置禁止驶入、死路、交叉口、弯道、环岛、让行、停车、隧道及公交站等标志。需要开启道路。若效果异常，关闭后立即生效。",
+  "settings.item.roadSigns.desc": "默认开启，仍在测试。根据乌克兰、捷克、波兰和德国的道路数据布置禁止驶入、死路、交叉口、弯道、环岛、让行、停车、隧道及公交站等标志。需要开启道路。若效果异常，关闭后立即生效。波兰境内无需令牌即可使用当地的标志样式和 OpenStreetMap 位置数据。Mapillary 默认关闭。如需补充缺失的标志，请输入令牌并启用下载。其余标志根据道路数据生成。",
   "settings.item.roadSigns.name": "道路标志",
   "settings.item.roads.desc": "根据 OpenStreetMap 和 Overture 生成附近的真实道路、桥梁和建筑。关闭后仅保留地形。",
   "settings.item.roads.name": "道路",

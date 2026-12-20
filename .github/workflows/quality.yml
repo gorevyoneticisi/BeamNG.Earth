@@ -149,6 +149,9 @@ jobs:
           name: storefront-digest-${{ matrix.os }}
           path: build/storefront-digest.json
           if-no-files-found: error
+      - name: Check serialized Polish sign orientation against the shared byte fixture
+        working-directory: server/tests
+        run: python -m unittest test_plstock.PolishDefaults.test_serialized_post_basis
       - name: Foundation regression and package gate
         env:
           BNE_REQUIRE_SNOWPACK: "1"

@@ -478,8 +478,8 @@ values = defaults() -- until load(): the defaults (= today's behaviour)
 -- engine patch dtsmooth keeps game speed steady instead, 2026-11-11 "make consistent performance the default";
 -- expGenGround: the Experimental "Generated ground" is the default since 2026-11-27, the Graphics page's groundSource;
 -- expAiTunnels: the Experimental "Traffic through tunnels", the AI drives through every tunnel built since 2026-12-03,
--- GitHub fork #242)
-M.RETIRED = { gasStations = true, framePacing = true, expGenGround = true, expAiTunnels = true }
+-- GitHub fork #242; expPlRoadSigns: Poland's signs left the Experimental page, PR #1485)
+M.RETIRED = { expPlRoadSigns = true, gasStations = true, framePacing = true, expGenGround = true, expAiTunnels = true }
 
 -- The settings the world server reads only at its start (the page's "Restart world server": server srvrestart.view's
 -- keys, SERVER_KEYS + SUPERVISOR_KEYS + cliffsettings.KEYS + experimental.IDS, and the memory limit, budget.py;
@@ -566,6 +566,7 @@ function M.load(path)
     -- (road signs became a real switch, off by default, with version 3, 2026-11-15: a file from before had true as the
     -- hidden switch's default, not as a choice; the server reads it so too, experimental.SINCE_VERSION)
     if ver < 3 then values.roadSigns = false end
+    if data.expPlRoadSigns == true then values.roadSigns = true end
     -- (the generated ground became the default with version 4, 2026-11-27: a file from before had the Experimental
     -- switch's false as its default, not as a choice of the photos; the server reads it so too, srvrestart.ground_source)
     if ver < 4 then values.groundSource = 'generated' end

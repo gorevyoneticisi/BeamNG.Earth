@@ -875,6 +875,15 @@ do
   local v = settings.load()
   T.check(v.roadSigns == true, 'a version-2 file: road signs on (the default since version 5)')
   T.check(v.expRoadBumps == true, 'a version-2 file: another experimental switch is the player\'s')
+  files[settings.FILE] = { version = 3, roadSigns = true }
+  T.check(settings.load().roadSigns == true, 'a version-3 file: the player turned road signs on')
+  files[settings.FILE] = { version = 5, roadSigns = false, expPlRoadSigns = true }
+  local merged, warnings = settings.load()
+  T.check(merged.roadSigns and #warnings == 0, 'an existing Polish signs selection enables Road signs')
+  settings.set('roadSigns', false)
+  settings.save()
+  T.check(files[settings.FILE].expPlRoadSigns == nil and settings.load().roadSigns == false,
+    'turning off the merged setting survives saving and loading')
   files[settings.FILE] = { version = 4, roadSigns = false, expDropRails = false, expCliffWalls = false, expRoadBumps = false }
   v = settings.load()
   T.check(v.roadSigns and v.expDropRails and v.expCliffWalls and v.expRoadBumps == false,

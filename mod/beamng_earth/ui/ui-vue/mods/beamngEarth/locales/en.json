@@ -923,7 +923,7 @@
   "settings.item.rings.name": "Rings",
   "settings.item.roadDetail.desc": "Wear on the roads from the game's own decals: Basic adds a concrete road's joints and grassy edges on country roads; Full also crack lines, repair patches, potholes on poor roads, oil spots in parking lots and fallen leaves under trees in the autumn. Drawn with the road itself (no extra objects); Off is lightest. Needs Roads.",
   "settings.item.roadDetail.name": "Road surface detail",
-  "settings.item.roadSigns.desc": "On by default and still being tested: turn it off here if it looks wrong. Ordinary signs where the road data implies them: no entry, dead end, crossings, bends, roundabouts, give way and stop, tunnels, bus stops, in Ukraine, Czechia, Poland and Germany. Needs Roads. Turning it off applies at once.",
+  "settings.item.roadSigns.desc": "On by default and still being tested: turn it off here if it looks wrong. Ordinary signs where the road data implies them: no entry, dead end, crossings, bends, roundabouts, give way and stop, tunnels, bus stops, in Ukraine, Czechia, Poland and Germany. Needs Roads. Turning it off applies at once. In Poland, signs use Polish designs and OpenStreetMap positions without a token. Mapillary is off by default. To fill gaps, enter a token and enable downloads. The game estimates the rest from road data.",
   "settings.item.roadSigns.name": "Road signs",
   "settings.item.roads.desc": "Real roads, bridges and buildings near you from OpenStreetMap and Overture. Off: bare terrain only.",
   "settings.item.roads.name": "Roads",

@@ -923,7 +923,7 @@
   "settings.item.rings.name": "Ringe",
   "settings.item.roadDetail.desc": "Straßenabnutzung mit Spieltexturen. Einfach: Betonfugen und grasige Landstraßenränder. Voll: auch Risse, Flicken, Schlaglöcher, Ölflecken auf Parkplätzen und Herbstlaub unter Bäumen. Teil der Straßenzeichnung ohne Zusatzobjekte. Aus ist am leichtesten. Erfordert Straßen.",
   "settings.item.roadDetail.name": "Straßenbelagsdetails",
-  "settings.item.roadSigns.desc": "Standardmäßig an und noch im Test. Ergänzt aus Straßendaten abgeleitete Schilder für Einfahrtsverbote, Sackgassen, Übergänge, Kurven, Kreisverkehre, Vorfahrt, Halt, Tunnel und Haltestellen in der Ukraine, Tschechien, Polen und Deutschland. Benötigt Straßen. Abschalten wirkt sofort und hilft bei fehlerhafter Darstellung.",
+  "settings.item.roadSigns.desc": "Standardmäßig an und noch im Test. Ergänzt aus Straßendaten abgeleitete Schilder für Einfahrtsverbote, Sackgassen, Übergänge, Kurven, Kreisverkehre, Vorfahrt, Halt, Tunnel und Haltestellen in der Ukraine, Tschechien, Polen und Deutschland. Benötigt Straßen. Abschalten wirkt sofort und hilft bei fehlerhafter Darstellung. In Polen nutzt das Spiel polnische Schilder und Positionen aus OpenStreetMap ohne Token. Mapillary ist standardmäßig aus. Gib ein Token ein und aktiviere Downloads, um Lücken zu füllen. Die übrigen Schilder leitet das Spiel aus den Straßendaten ab.",
   "settings.item.roadSigns.name": "Verkehrsschilder",
   "settings.item.roads.desc": "Reale Straßen, Brücken und Gebäude in der Nähe aus OpenStreetMap und Overture. Aus: nur Gelände.",
   "settings.item.roads.name": "Straßen",

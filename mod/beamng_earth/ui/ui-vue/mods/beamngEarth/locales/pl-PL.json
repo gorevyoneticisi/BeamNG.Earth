@@ -929,7 +929,7 @@
   "settings.item.rings.name": "Okręgi zasięgu",
   "settings.item.roadDetail.desc": "Ślady zużycia dróg korzystające z tekstur gry. Podstawowe dodają łączenia płyt betonowych i trawiaste pobocza poza miastem. Pełne dodają pęknięcia, łaty, ubytki, plamy oleju na parkingach i jesienne liście pod drzewami. Wszystko rysuje się razem z drogą, bez dodatkowych obiektów. Wyłączenie zmniejsza obciążenie. Wymaga opcji „Drogi”.",
   "settings.item.roadDetail.name": "Szczegóły nawierzchni dróg",
-  "settings.item.roadSigns.desc": "Domyślnie włączone i nadal w fazie testów. Wyłącz opcję, jeśli znaki wyglądają nieprawidłowo. Dodaje znaki na podstawie danych drogowych, między innymi zakazu wjazdu, ślepego zaułka, przejść, zakrętów, rond, ustąpienia pierwszeństwa, Stop, tuneli i przystanków w Ukrainie, Czechach, Polsce i Niemczech. Wymaga opcji Drogi. Wyłączenie działa od razu.",
+  "settings.item.roadSigns.desc": "Domyślnie włączone i nadal w fazie testów. Wyłącz opcję, jeśli znaki wyglądają nieprawidłowo. Dodaje znaki na podstawie danych drogowych, między innymi zakazu wjazdu, ślepego zaułka, przejść, zakrętów, rond, ustąpienia pierwszeństwa, Stop, tuneli i przystanków w Ukrainie, Czechach, Polsce i Niemczech. Wymaga opcji Drogi. Wyłączenie działa od razu. W Polsce gra używa polskich wzorów i lokalizacji znaków z OpenStreetMap bez tokenu. Mapillary jest domyślnie wyłączone. Aby uzupełnić braki, podaj token i włącz pobieranie. Pozostałe znaki gra dodaje na podstawie danych drogowych.",
   "settings.item.roadSigns.name": "Znaki drogowe",
   "settings.item.roads.desc": "Rzeczywiste drogi, mosty i budynki w pobliżu na podstawie danych OpenStreetMap i Overture. Po wyłączeniu widoczna jest sama rzeźba terenu.",
   "settings.item.roads.name": "Drogi",

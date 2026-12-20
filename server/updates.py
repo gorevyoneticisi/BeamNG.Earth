@@ -138,7 +138,7 @@ OPEN_PREFIX = f"https://github.com/{REPO}/"
 # "unable to open webpage due to domain filter", 2026-11-05): the project's Discord, Ko-fi and Patreon, exactly, and a
 # contributor's GitHub profile (github.com/<login>, nothing after it)
 OPEN_EXACT = ("https://discord.gg/tgf", "https://ko-fi.com/tecnagamer", "https://www.patreon.com/tecnagamer", f"https://github.com/{REPO}",
-              f"https://github.com/{UPSTREAM}")
+              f"https://github.com/{UPSTREAM}", "https://www.mapillary.com/")
 _PROFILE = re.compile(r"https://github\.com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?")
 
 

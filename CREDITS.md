@@ -534,6 +534,39 @@ Built in from the add-on Traffic Driver Styles (yungdmize), branch `feature/traf
 | What | Source | Used for | Licence | Attribution | Status |
 |---|---|---|---|---|---|
 | OpenStreetMap speed cameras in Russia (`highway=speed_camera`), one Overpass API export (2026-11-29) kept as `mod/beamng_earth/lua/ge/extensions/beamngEarth/trafficstyles/data/cameras_ru.csv` (lat, lon, maxspeed, direction) with the query of the maintainer tool `tools/update_cameras.py`; [notice](mod/beamng_earth/lua/ge/extensions/beamngEarth/trafficstyles/data/NOTICE.md) | OpenStreetMap contributors | traffic slowing for speed cameras, the player's camera warning (`trafficstyles/cameras.lua`; read offline, no requests while playing) | ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/, https://www.openstreetmap.org/copyright): `cameras_ru.csv` is a derived database of OpenStreetMap and is itself available under the ODbL | "© OpenStreetMap contributors" (the styles window, next to the cameras) | branch |
+## Polish road signs
+
+The project matches Polish designs to class names from the [Mapillary Python SDK](https://github.com/mapillary/mapillary-python-sdk/blob/ff47e3b5e12b54df8b01f26d2f4a047b34c376fa/tests/data/traffic_signs_filter_values.csv) and checks pictogram regions against [Mapillary's sprite catalogue](https://github.com/mapillary/mapillary_sprite_source/blob/1465defa53e47e24b4cfb49e03288cc38652407b/mapping.json). The sign artwork comes from [individually credited Wikimedia Commons originals](server/data/pl_signs/commons.json). The optional preparer records each file page, author, licence and source checksum in `ready.json`. The rasterised face and plate follow each original's licence.
+
+The bundled OSM sign database is © OpenStreetMap contributors. The importer example contains derived metadata for four Mapillary sign observations near Charzykowy. Both datasets are distributed under ODbL 1.0. [Source notices and reuse conditions](server/data/pl_signs/NOTICE.md) · [Mapillary](https://www.mapillary.com/) · [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)
+
+The rasterised C-9 sign and its plate adapt odder's artwork under CC BY-SA 2.5. The optional C-18 and C-19 sign faces adapt artwork by Harry-C under CC BY 3.0. [C-9 adaptation notice](mod/beamng_earth/levels/beamng_earth/art/shapes/beamngEarth/pl_signs/cc-by-sa-2.5/NOTICE.md) · [C-18](https://commons.wikimedia.org/wiki/File:PL_road_sign_C-18.svg) · [C-19](https://commons.wikimedia.org/wiki/File:PL_road_sign_C-19.svg) · [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)
+
+The optional C-1, C-3, C-5, C-6 and C-10 signs by odder and C-7 by Patrol110 are adapted under [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/). The optional [D-54](https://commons.wikimedia.org/wiki/File:PL_road_sign_D-54.svg) and [D-55](https://commons.wikimedia.org/wiki/File:PL_road_sign_D-55.svg) signs by Kacper 10 000 are adapted under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+## resvg-py 0.5.0
+
+The optional Polish sign preparer renders verified SVG originals with resvg-py (MIT).
+
+Copyright (C) 2024, baseplate-admin
+
+Permission is hereby granted, free of charge, to any person obtaining a
+copy of this software and associated documentation files (the "Software"),
+to deal in the Software without restriction, including without limitation
+the rights to use, copy, modify, merge, publish, distribute, sublicense,
+and/or sell copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 
 ## JPEG encoding in the companion server
 

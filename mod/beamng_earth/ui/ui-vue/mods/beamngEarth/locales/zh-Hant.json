@@ -920,7 +920,7 @@
   "settings.item.rings.name": "範圍圈",
   "settings.item.roadDetail.desc": "使用遊戲內建貼花呈現道路磨耗。基本加入混凝土接縫和鄉間道路草邊。完整另有裂縫、補綴、破損道路坑洞、停車場油漬和秋季落葉。隨道路一起繪製，無額外物件。關閉最省資源。需要開啟道路。",
   "settings.item.roadDetail.name": "路面細節",
-  "settings.item.roadSigns.desc": "預設開啟，仍在測試。根據烏克蘭、捷克、波蘭和德國的道路資料，補上禁止進入、死巷、交叉口、彎道、圓環、讓路、停車、隧道及公車站等標誌。需要開啟道路。若效果不自然，可關閉並立即生效。",
+  "settings.item.roadSigns.desc": "預設開啟，仍在測試。根據烏克蘭、捷克、波蘭和德國的道路資料，補上禁止進入、死巷、交叉口、彎道、圓環、讓路、停車、隧道及公車站等標誌。需要開啟道路。若效果不自然，可關閉並立即生效。波蘭境內無需權杖即可使用當地的標誌樣式和 OpenStreetMap 位置資料。Mapillary 預設關閉。如需補上缺少的標誌，請輸入權杖並啟用下載。其餘標誌依據道路資料產生。",
   "settings.item.roadSigns.name": "道路標誌",
   "settings.item.roads.desc": "依 OpenStreetMap 和 Overture 生成附近的真實道路、橋梁和建物。關閉後僅保留地形。",
   "settings.item.roads.name": "道路",

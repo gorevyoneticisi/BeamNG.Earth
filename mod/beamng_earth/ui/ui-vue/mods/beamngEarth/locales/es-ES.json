@@ -926,7 +926,7 @@
   "settings.item.rings.name": "Anillos",
   "settings.item.roadDetail.desc": "Desgaste vial con texturas del juego. Básico añade juntas de hormigón y bordes de hierba en carreteras rurales. Completo añade grietas, parches, baches en firmes malos, aceite en aparcamientos y hojas de otoño. Se dibuja con la calzada, sin objetos extra. Desactivado consume menos. Requiere Carreteras.",
   "settings.item.roadDetail.name": "Detalle del firme",
-  "settings.item.roadSigns.desc": "Activado de forma predeterminada y aún en pruebas. Coloca las señales que sugieren los datos viales: entrada prohibida, calle sin salida, cruces, curvas, glorietas, ceda el paso, stop, túneles y paradas de autobús en Ucrania, Chequia, Polonia y Alemania. Requiere carreteras. Se puede desactivar al instante si el resultado no es correcto.",
+  "settings.item.roadSigns.desc": "Activado de forma predeterminada y aún en pruebas. Coloca las señales que sugieren los datos viales: entrada prohibida, calle sin salida, cruces, curvas, glorietas, ceda el paso, stop, túneles y paradas de autobús en Ucrania, Chequia, Polonia y Alemania. Requiere carreteras. Se puede desactivar al instante si el resultado no es correcto. En Polonia se usan diseños locales y ubicaciones de OpenStreetMap sin token. Mapillary está desactivado por defecto. Para completar los datos, introduce un token y activa las descargas. El juego deduce las demás señales de los datos viales.",
   "settings.item.roadSigns.name": "Señales de tráfico",
   "settings.item.roads.desc": "Carreteras, puentes y edificios reales cercanos a partir de OpenStreetMap y Overture. Desactivado: solo terreno.",
   "settings.item.roads.name": "Carreteras",
