@@ -63,6 +63,7 @@ The marking source is fetched through `netfetch` by map cell using NVDB API v4
 in EPSG:4326 and follows the API's `start` cursor on the same endpoint. Responses
 are kept in the map cache for 14 days. This feature ships zero source data files,
 so there are no bundled-data SHA-256 entries. [NVDB data terms](https://www.nvdb.no/rammer-regelverk/vilkar-og-ansvar/vilkar-for-bruk-av-data/)
+| Poland's official buildings (GUGiK LOD1; off unless you set `BNE_PL_LOD1=1`) | `raw.githubusercontent.com#lod1` (the file host of github.com/maalos/LOD1_2024_PL, on its own speed limit, shared by the server's processes, apart from the update check's) | In map cells wholly in Poland, the building outlines with measured heights, instead of Overture's. A small index (pinned to one commit of the dataset, fetched once), then one file of 0.1 to 3.7 MB for each county a cell reaches, downloaded once (250 MB for all of Poland). | Those cells wait for the file (they are not built from Overture meanwhile), and so do the road tiles that read their buildings; cells already built, and everywhere else, are not affected. | named |
 
 ## Terrain heights (elevation)
 
