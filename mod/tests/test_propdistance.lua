@@ -211,11 +211,19 @@ T.check(trees.GROUP_MAX_M.nz_shrub_north == nil and trees.capsNow.nz_shrub_north
 trees.setPropDistance('normal')
 
 do -- The band key still sums every cap, including duplicates, on or above each draw distance.
-  local band
-  for i = 1, 60 do
-    local name, value = debug.getupvalue(trees.update, i)
-    if name == 'groupBand' then band = value; break end
+  local function upvalue(fn, want)
+    for i = 1, 80 do
+      local name, value = debug.getupvalue(fn, i)
+      if not name then break end
+      if name == want then return value end
+    end
+    for i = 1, 80 do       -- (trees.update is #1130's hedge wrapper: the original update is its upvalue updateRows)
+      local name, value = debug.getupvalue(fn, i)
+      if not name then break end
+      if name == 'updateRows' then return upvalue(value, want) end
+    end
   end
+  local band = upvalue(trees.update, 'groupBand')
   local function equivalent()
     local caps = trees.bandCapsNow()
     local _, edges = distinct(caps)
