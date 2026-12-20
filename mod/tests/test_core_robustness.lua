@@ -484,7 +484,7 @@ do
   T.check(pumpUntil(function() return #received('hello') == nHello + 1 end, 80), 'reconnected after the restart: hello')
   serverSend({ type = 'hello', overtureRelease = '2026-11-18.0', protocol = 4, format = 4, serverVersion = '0.4.0', sessionId = 's3', farFormat = 'cdae',
     material = 'bngEarthFar_v3', nearVisual = 'mesh', restartable = true,
-    startSettings = { groundGrid = '1', expAiTunnels = true, serverCores = 'auto' } })
+    season = 'auto', startSettings = { groundGrid = '1', expAiTunnels = true, serverCores = 'auto', seasonDate = '07-01' } })
   T.check(pumpUntil(function() return #received('prepare_anchor') == nA6 + 1 end, 10), 'the new server: resync requested')
   T.check(require('beamngEarth/seasonlook').date().yday == 182 and not require('beamngEarth/trees').groupOff.straw_n,
     'the new server date applies to leaves and seasonal groups before the first tile')
