@@ -3274,10 +3274,11 @@ def _geo_content(gx, gy, zoom, out_dir, vfs_dir, buildings, left_hand, mph, gas_
     names = geo_names(tile.key)
     import tempfile
     # Resolving the key can read a fall-back Mapillary snapshot, including from an enclosing build_inputs scope.
-    with ExitStack() as cleanup, revisit.scope() as f0:
+    with ExitStack() as cleanup, revisit.scope() as fk:     # (fk: the key's own reads, PR #1485; f0 below: the build's)
         k = _geo_content_key(tile.key, zoom, buildings, left_hand, mph, gas_stations, buried, lamp_region, country,
                              pole_profile=pole_profile, models_dir=os.path.dirname(out_dir), de_junctions=de_junctions,
                              towns_on=towns_on, wear=wear, rsigns=rsigns)
+        key_short = bool(fk.n or fk.lidar)   # (a short read for the key itself, the Polish Mapillary pins: retryable)
         got = revisit.load(_s.cache_dir, "roadsg", k)
         if got is not None:
             blobs, extra = got
@@ -3296,7 +3297,7 @@ def _geo_content(gx, gy, zoom, out_dir, vfs_dir, buildings, left_hand, mph, gas_
                     data = data.decode("utf-8").replace("@V@/", f"{vfs_dir}/").encode("utf-8")
                 _write_bytes(os.path.join(out_dir, name), data)
             _geo_stats["content_hits"] += 1
-            if f0.n or f0.lidar:
+            if fk.n or fk.lidar:
                 info["complete"] = False
             return (f"{vfs_dir}/{names['json']}", int(extra.get("n", 0)), info,
                     [(sid, [(np.asarray(la), np.asarray(lo)) for la, lo in rs]) for sid, rs in extra.get("pads", [])])
@@ -3362,7 +3363,8 @@ def _geo_content(gx, gy, zoom, out_dir, vfs_dir, buildings, left_hand, mph, gas_
             # (short of its picnic cells alone, tq532 B: not kept (the fault is in f0), but whole for the scheduling:
             # no live rebuild for it, dev's; the late pool builds it again (LATE_TRIES) and keeps only a clean build)
             info["picnic_pending"] = pf
-        elif P.surface_short or f0.short:     # (built on a stand-in: not kept (keep), complete for this run, #222)
+        elif P.surface_short or f0.short or key_short:     # (built on a stand-in: not kept (keep), complete for this run,
+            # #222; a short read for its key: not complete, the tile is asked for again, PR #1485)
             info["complete"] = False
     return path, n, info, P.fuel_pads
 
