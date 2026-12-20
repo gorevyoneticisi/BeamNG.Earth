@@ -37,6 +37,7 @@ MODULES = (
     "test_check_locales_tool", "test_i18n_readable",
     "test_species",
     "test_hkbuildings",
+    "test_hklamps",
 )
 
 

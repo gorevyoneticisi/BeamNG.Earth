@@ -688,6 +688,8 @@ class MapData:
         self.bdtopo = bdtopo.Source(cache_dir, self.fetcher) if bdtopo.ON else None
         import hkbuildings              # (Hong Kong's: LandsD's Building layer, joined in cell(), BNE_HK_BUILDINGS)
         self.hkbuildings = hkbuildings.Source(cache_dir, self.fetcher) if hkbuildings.ON else None
+        import hklamps                  # (Hong Kong's street lamps: the Highways Department's points, worldprops.tile_props)
+        self.hklamps = hklamps.Source(cache_dir, self.fetcher) if hklamps.ON else None
         import railtags                 # (OSM's railway tags joined to the roads layer's rail segments)
         self.rail_tags = railtags.RailTags(cache_dir, self.fetcher) if railtags.ON else None
         # the weekly station shards (railtags.StationTags: fuel and charging stations, capacity, charge points)

@@ -163,8 +163,9 @@ impl<'py> Sources<'py> {
                 ("hkbuildings", "credited_near", "bld:landsd-hk"),
                 ("citypackbuildings", "credited_near", "bld:citypack-openbuildings"),
                 ("roadz", "hk_credited_near", "roadz:hk"),
+                ("hklamps", "credited_near", "lamps:hk"),
             ] {
-                if matches!(module, "bdtopo" | "hkbuildings") && attr(&md, module).is_none() {
+                if matches!(module, "bdtopo" | "hkbuildings" | "hklamps") && attr(&md, module).is_none() {
                     continue;
                 }
                 if py
