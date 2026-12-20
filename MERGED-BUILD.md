@@ -56,6 +56,10 @@ Everyone playing together in multiplayer needs this same build.
     revisit scope no longer hidden by upstream's build scope (a short read for the key keeps the tile retryable
     and unkept), test stand-ins take upstream's newer arguments. Its optional plate preparer needs resvg-py and
     runs from a source copy only, as in the PR.
+18. #1492: Hong Kong's lamp posts as mapped street lamps (resolved by hand: kept beside upstream's MEASURED sources;
+    hklamps calls road_specs without left_hand, as upstream reads the driving side from the layer).
+19. #1425: France's BD TOPO hedgerows (resolved by hand: upstream's group table kept, the cypress and olive groups
+    used where the tiles list them, poplar and the Mediterranean mix otherwise; vegetation VERSION 37).
 
 ## Left out, and why
 
@@ -128,3 +132,8 @@ Left out in round 3 (2026-12-20), for now:
 
 Known failure added by the merges, not by a bug: test_vegetation's CellKeyTest pins upstream dev's default identity
 (the road fork's road facts version and a merged PR's forest key differ).
+- #1509 (Bulgaria): upstream merged #1504 (Bulgarian road and direction signs); the shared sign atlas (a generated
+  texture) conflicts; its speed defaults, markings and Sofia paving would need picking apart from the signs.
+- #1424 (French vineyards and olive groves from the RPG) and #1423 (lavender rows, the same RPG source): #1424 rewrites
+  vineyard_items, which upstream has since rebuilt (rows down the slope, row fill to the field's edge); the parcel
+  fallback would need redesigning onto upstream's rows.
