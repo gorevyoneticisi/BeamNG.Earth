@@ -60,6 +60,8 @@ Everyone playing together in multiplayer needs this same build.
     hklamps calls road_specs without left_hand, as upstream reads the driving side from the layer).
 19. #1425: France's BD TOPO hedgerows (resolved by hand: upstream's group table kept, the cypress and olive groups
     used where the tiles list them, poplar and the Mediterranean mix otherwise; vegetation VERSION 37).
+20. #1483: drive a real bus line from OpenStreetMap (resolved by hand: the route profile threaded through upstream's
+    setStops). Fixed: gtfsbus closes the feed's zip before removing it (Windows refused the unlink).
 
 ## Left out, and why
 
@@ -137,3 +139,6 @@ Known failure added by the merges, not by a bug: test_vegetation's CellKeyTest p
 - #1424 (French vineyards and olive groves from the RPG) and #1423 (lavender rows, the same RPG source): #1424 rewrites
   vineyard_items, which upstream has since rebuilt (rows down the slope, row fill to the field's edge); the parcel
   fallback would need redesigning onto upstream's rows.
+- #1663 (lossless cell store and sharded map packs): a new on-disk format for the map and plan caches, active as
+  soon as the native module has it (step 1 of #1659); its mapdata.py conflicts are against cache code upstream has
+  reworked since (stand-ins, CIP, the mirror). Not taken without a decision to change the cache format.
