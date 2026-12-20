@@ -328,7 +328,7 @@ local function requestRoute(player)
     via = {}
     for k, w in ipairs(vias) do via[k] = { w.lat, w.lon } end
   end
-  if c.requestRoute(nextId, player.lat, player.lon, to.lat, to.lon, b, via) then
+  if c.requestRoute(nextId, player.lat, player.lon, to.lat, to.lon, b, via, M._profile) then
     pendingId, lastRequest, routedAvoid = nextId, os.clock(), avoidHighways()
   end
 end
@@ -351,6 +351,7 @@ local function newLeg()
 end
 
 function M.setDestination(lat, lon, name)
+  M._profile = nil               -- (a plain destination: a car's route, PR #1483)
   lat, lon = tonumber(lat), tonumber(lon)
   if not placeOk(lat, lon) then return false end
   dest, vias, chained = { lat = lat, lon = lon, name = name }, {}, false
@@ -375,13 +376,14 @@ function M.routeStops(points)
   return out
 end
 
-local function setStops(points, queue)
+local function setStops(points, queue, profile)
   local stops, why = M.routeStops(points)
   if not stops then return false, why end
   local was = chained and vias[1]       -- the maps' queue's active stop (this leg's end), if one
   local last = table.remove(stops)
   if not M.setDestination(last.lat, last.lon, last.name) then return false, 'bad coordinates' end
   vias, chained = stops, queue and #stops > 0
+  M._profile = profile           -- (PR #1483: 'bus' plans the route as a bus may drive; M.setRoute's)
   -- A map edit that moved or removed the active stop: Autodrive stops there with the brakes, as at a stop reached (the
   -- car's old path would drive on toward it while the new leg plans). Any other new destination (an API one, the
   -- finder, a map click with no stops, an edit of a later stop) keeps it on and it takes the new leg, as on dev.
@@ -394,7 +396,7 @@ local function setStops(points, queue)
 end
 -- The GPS through waypoints (the API, one route): points as M.routeStops takes them, the last the destination. True,
 -- or false and why.
-function M.setRoute(points) return setStops(points, false) end
+function M.setRoute(points, profile) return setStops(points, false, profile) end    -- (profile: PR #1483's bus lines)
 -- The maps' stops: the same points as a queue of plain destinations, driven to one after another (tq266).
 function M.setQueue(points) return setStops(points, true) end
 

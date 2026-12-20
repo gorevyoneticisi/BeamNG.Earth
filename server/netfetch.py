@@ -137,10 +137,20 @@ def _caller(depth=2):
     return (me + "<<" + tag if tag else me + "@@" + multiprocessing.current_process().name.replace(" ", "_"))
 
 
+_SECRET_PARAM = re.compile(r"([?&;](?:key|api_?key|access_?token|token|auth|secret|sig|signature)=)[^&;#]*", re.I)
+
+
+def redact(url):
+    """url for a log: the values of its credential parameters (key=, apikey=, token= ...) as ***; the request itself
+    keeps them (Trafiklab's key in the Västtrafik feed's URL went into BNGE_NETLOG's 0644 file and the proxy debug
+    log, review of PR #1483)."""
+    return _SECRET_PARAM.sub(r"\1***", str(url))
+
+
 def _netlog(url, headers, status, body):
     """Append "<unix time> <pid> <status> <bytes> <url> <range>[ <caller>]" to the BNGE_NETLOG file (one write per
-    line: whole lines from every process)."""
-    line = (f"{time.time():.3f} {os.getpid()} {status} {len(body or b'')} {url} "
+    line: whole lines from every process), the url's credentials redacted."""
+    line = (f"{time.time():.3f} {os.getpid()} {status} {len(body or b'')} {redact(url)} "
             f"{(headers or {}).get('Range', '-')}{(' ' + _caller()) if NETLOG_STACK else ''}\n")
     try:
         fd = os.open(NETLOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
@@ -411,9 +421,10 @@ POLICIES = {
                                        max_attempts=1, optional=True),
     "graph.mapillary.com": HostPolicy(rate=2, burst=3, max_conc=2, shared=True, timeout=4,
                                       connect_timeout=2, max_wait=2, max_attempts=1, optional=True),
-    # Enter-only bounded category searches, never terrain/bulk downloads. No retries on shared query services.
+    # Bounded, user-requested searches and bus lines, never terrain/bulk downloads. No automatic retries.
+    # Bus queries allow 60 s of server execution: a 4 s read timeout cut them off and opened the breaker.
     "overpass-api.de": HostPolicy(rate=0.1, burst=1.0, max_conc=1, daily_budget=50, daily_hard=100,
-                                   cache_ttl=DAY, max_wait=1.0, timeout=4.0, max_attempts=1, optional=True,
+                                   cache_ttl=DAY, max_wait=1.0, connect_timeout=4.0, timeout=65.0, max_attempts=1, optional=True,
                                    interactive_only=True, breaker_threshold=1, breaker_open=60.0),
     "query.wikidata.org": HostPolicy(rate=0.1, burst=1.0, max_conc=1, daily_budget=50, daily_hard=100,
                                      cache_ttl=DAY, max_wait=1.0, timeout=7.0, max_attempts=1, optional=True,
@@ -422,6 +433,15 @@ POLICIES = {
     "vector.openstreetmap.org": HostPolicy(denied=True, daily_hard=0),
     "build.protomaps.com": HostPolicy(denied=True, daily_hard=0),
 }
+# The bus-line fallback uses the same conservative request limits, only after the primary is unavailable.
+# https://wiki.openstreetmap.org/wiki/Overpass_API#Instances_with_global_data_coverage
+POLICIES["overpass.private.coffee"] = POLICIES["overpass-api.de"]
+# Västtrafik's timetable (gtfsbus.py: one 92 MB zip a week at most, made into an index on disk): Trafiklab with the
+# player's own key (Bronze: 50 calls a month), else the Mobility Database's daily copy of the same CC0 feed
+POLICIES["opendata.samtrafiken.se"] = HostPolicy(rate=0.01, burst=1.0, max_conc=1, daily_budget=3, daily_hard=5,
+                                                 binary=True, timeout=300.0, connect_timeout=15.0, max_attempts=1,
+                                                 optional=True)
+POLICIES["files.mobilitydatabase.org"] = POLICIES["opendata.samtrafiken.se"]
 # The Wikipedias the map's search asks (geocode.wiki_langs): by the player's country and the computer's language
 WIKIPEDIA_LANGS = ("en", "de", "fr", "it", "es", "pt", "nl", "pl", "cs", "sk", "sv", "no", "da", "fi", "hu", "ro", "el",
                    "tr", "ru", "uk", "ja", "ko", "zh", "hr", "sl", "bg", "sr")
@@ -633,7 +653,10 @@ ROLES = {
     "commons.wikimedia.org": "verified licence metadata for optional Polish signs",
     "upload.wikimedia.org": "original artwork for optional Polish signs",
     "graph.mapillary.com": "additional mapped road signs in Poland",
-    "overpass-api.de": "nearby category search on Enter",
+    "overpass-api.de": "nearby category search on Enter; the bus lines near you (Bus lines)",
+    "overpass.private.coffee": "bus lines near you when the primary Overpass service is unavailable",
+    "opendata.samtrafiken.se": "Västtrafik's bus lines (Trafiklab GTFS Regional, with your Trafiklab key), weekly",
+    "files.mobilitydatabase.org": "Västtrafik's bus lines (the same feed's public copy, without a key), weekly",
     "query.wikidata.org": "notable category search on Enter",
     "routing.openstreetmap.de": "GPS routes",
     "valhalla1.openstreetmap.de": "GPS routes without highways (the normal route meanwhile)",
@@ -1336,7 +1359,7 @@ class HttpsTransport:
         if proxy is None:
             key = (u.scheme, u.netloc, None)
         else:
-            log.debug("net: %s -> proxy %s:%d", url, proxy[0], proxy[1])
+            log.debug("net: %s -> proxy %s:%d", redact(url), proxy[0], proxy[1])
             key = (u.scheme, u.netloc, proxy[0], proxy[1])
         window = _window.get()
         fresh = False                   # (once a reused connection failed: a new one)
@@ -1422,7 +1445,7 @@ class HttpsTransport:
                     # a range asked for and the whole file coming (the CDN's osmtags archive, 2,366 MB for a 9-80 KB
                     # range, twice on 2026-11-11, read into memory beside a teleport): not read, the connection
                     # dropped; the caller sees a 200 with no body (a range error to it, as before, without the file)
-                    log.warning("net: %s: HTTP 200 with %s bytes for %s: not read", url, rh.get("content-length"),
+                    log.warning("net: %s: HTTP 200 with %s bytes for %s: not read", redact(url), rh.get("content-length"),
                                 headers.get("Range"))
                     conn.close()
                     return r.status, rh, b""
