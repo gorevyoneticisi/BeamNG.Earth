@@ -142,3 +142,7 @@ Known failure added by the merges, not by a bug: test_vegetation's CellKeyTest p
 - #1663 (lossless cell store and sharded map packs): a new on-disk format for the map and plan caches, active as
   soon as the native module has it (step 1 of #1659); its mapdata.py conflicts are against cache code upstream has
   reworked since (stand-ins, CIP, the mirror). Not taken without a decision to change the cache format.
+- Deferred to a session of their own (size, and the areas they touch): #1392 (trams: 48 conflicts, 5 in grading.py,
+  which the road fork replaced, and 14 in railways.py against upstream's railway rework, with native changes) and
+  #1177 (Australian scenery: 73 conflicts). #1453 (autodrive cruise offset) and #1362 (paths and driveways, overlapping
+  #1156) stay set aside as before.
