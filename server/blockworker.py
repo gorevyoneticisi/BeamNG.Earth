@@ -3322,6 +3322,7 @@ def _geo_content(gx, gy, zoom, out_dir, vfs_dir, buildings, left_hand, mph, gas_
         mark("write")
         _geo_stats["content_built"] += 1
         keep, until = f0.kept_until()      # (keep: nothing it read failed or was missing; until: an answer it read expires)
+        keep = keep and not key_short       # (nor its key: a short read there, PR #1485's pins, is not kept)
         if revisit.ON and not keep and revisit.SITES:
             log.info("revisit: road geotile %s not kept: %s", tile.key, f0.why_not())
         # Every file here belongs to this invocation, including referenced models and town faces.
