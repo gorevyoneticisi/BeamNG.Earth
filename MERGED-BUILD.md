@@ -52,6 +52,10 @@ Everyone playing together in multiplayer needs this same build.
 15. #1669: a paved-road colour selector.
 16. #1247: Poland's official LoD1 building outlines, downloaded on demand (opt-in, BNE_PL_LOD1=1). Fixed for today's
     dev: IGN_BDTOPO stays a trusted footprint source; upstream's newer test_mapdata stand-in passes lod1 on.
+17. #1485: Polish road signs and named locality boards (resolved by hand). Fixed for today's dev: its key-time
+    revisit scope no longer hidden by upstream's build scope (a short read for the key keeps the tile retryable
+    and unkept), test stand-ins take upstream's newer arguments. Its optional plate preparer needs resvg-py and
+    runs from a source copy only, as in the PR.
 
 ## Left out, and why
 
@@ -117,8 +121,10 @@ Left out in round 3 (2026-12-20), for now:
 - #1362 (standalone paths and driveways, opt-in): overlaps #1156's park paths, and its author tested it only without
   #1156; both on would draw footways twice. Its driveways and lit-path lamps could be ported, exclusive of #1156.
 - #1453 (autodrive cruise offset): conflicts in 11 files; not detail work.
-- #1571 (snow and winter road sync): 23 hunks against upstream's reworked winter code; needs a careful port.
-- #1485 (Polish road signs): 23 hunks; to be redone next round.
+- #1571 (snow and winter road sync): not taken. It restructures snow.py's provider around per-cell tables and wind
+  (snowwind.py) against an older snow.py; upstream has since built its own local-weather snow field (S1), site
+  tracking and road-skin commits (_commit_roads, snow_roads_changed) on the same code. A port would redesign one
+  onto the other.
 
 Known failure added by the merges, not by a bug: test_vegetation's CellKeyTest pins upstream dev's default identity
 (the road fork's road facts version and a merged PR's forest key differ).
