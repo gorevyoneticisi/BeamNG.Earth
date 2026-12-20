@@ -280,6 +280,16 @@ class _State:
                     self.surface.urban if getattr(self, "surface", None) is not None else None)
                 # (its tunnels' drowned question asked of the road tiles' chain store: resolved once for both)
                 got.tunnel_store = lambda: self.__dict__.get("chain_stores", {}).get("tunnels")
+                # the run's plan cache on the store itself, not only once a grader is made (anchor, _geo_grader): a
+                # process that reads the roads layer (plan_store_fn: the 3D solve) before it has an anchor, as the map
+                # ahead pool does (PR #1516), solved every 3D block without the cache's claim, beside the road process
+                # solving the same block under it: each block twice (BeamNG.Earth-Merged, 2026-12-20). The grader's
+                # signature: the same widths, wet (the sea's depth) and urban, so the same folder and locks.
+                if getattr(got, "shared", None) is None:
+                    import types
+                    wet = self.sea.depth if getattr(self, "sea", None) is not None else None
+                    got.shared = _plan_cache(self.cache_dir, types.SimpleNamespace(md=self.md, store=got, wet=wet),
+                                             self.widths)
             return got
 
     def anchor(self, aid, lat, lon):

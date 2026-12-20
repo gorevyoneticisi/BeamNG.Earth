@@ -4792,6 +4792,13 @@ class Server:
                     self.surface.urban if getattr(getattr(self, "surface", None), "urban", None) else None)
                 if PLAN_ELSEWHERE and getattr(self, "plan_elsewhere", None) is not None:
                     got.delegate = self.plan_elsewhere
+                # (the run's plan cache on the store from the start, as blockworker._State.store: the roads layer read
+                # before an anchor's grader existed solved the 3D blocks outside the cache's claim; the graders'
+                # signature, so the same folder and locks)
+                if getattr(got, "shared", None) is None:
+                    wet = self.sea.depth if getattr(self, "sea", None) is not None else None
+                    got.shared = plancachemod.for_grader(self.cache_dir, SimpleNamespace(md=self.mapdata, store=got,
+                                                                                         wet=wet), self.road_widths, wet)
             return got
 
     def grader_for(self, anchor):
