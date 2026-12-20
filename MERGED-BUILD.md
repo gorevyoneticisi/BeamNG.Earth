@@ -50,6 +50,8 @@ Everyone playing together in multiplayer needs this same build.
     replaced hedge tile is retired like dropKey's, the hedge handoff touches only hedge tiles' visibility.
 14. #1512: fictional storefronts, mall frontages and mapped roadside signs (opt-in, Settings > Experimental).
 15. #1669: a paved-road colour selector.
+16. #1247: Poland's official LoD1 building outlines, downloaded on demand (opt-in, BNE_PL_LOD1=1). Fixed for today's
+    dev: IGN_BDTOPO stays a trusted footprint source; upstream's newer test_mapdata stand-in passes lod1 on.
 
 ## Left out, and why
 
@@ -68,7 +70,7 @@ Not taken: #1449 (Hong Kong road heights: rewrites code the road fork replaced),
 bridge plumbing).
 
 Queued (need a hand port; most conflict with the road fork or with upstream's newer code): #1423,
-#1424, #1425, #1485, #1492, #1512, #1669, and not yet tried: #1130, #1156, #1177, #1247, #1392, #1453, #1483,
+#1424, #1425, #1485, #1492, #1512, #1669, and not yet tried: #1130, #1156, #1177, #1392, #1453, #1483,
 #1509, #1571, #1663.
 
 Upstream already merged parts of these in slices, so their open heads are not merged raw: #1214, #1232, #1249,
@@ -116,6 +118,7 @@ Left out in round 3 (2026-12-20), for now:
   #1156; both on would draw footways twice. Its driveways and lit-path lamps could be ported, exclusive of #1156.
 - #1453 (autodrive cruise offset): conflicts in 11 files; not detail work.
 - #1571 (snow and winter road sync): 23 hunks against upstream's reworked winter code; needs a careful port.
+- #1485 (Polish road signs): 23 hunks; to be redone next round.
 
 Known failure added by the merges, not by a bug: test_vegetation's CellKeyTest pins upstream dev's default identity
 (the road fork's road facts version and a merged PR's forest key differ).
