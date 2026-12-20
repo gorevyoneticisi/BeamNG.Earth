@@ -113,7 +113,12 @@ def build_index(zip_path):
     """The index of a GTFS zip: {"version", "feed", "lines": [{"id", "ref", "from", "to", "operator", "stops": [[name,
     lat, lon, on_road]...]}]}. Pure but for reading the file; streams stop_times.txt and shapes.txt (230 and 277 MB
     in Västtrafik's), whose rows come trip by trip and shape by shape."""
-    z = zipfile.ZipFile(zip_path)
+    with zipfile.ZipFile(zip_path) as z:    # (closed before the caller removes the file: Windows refuses an open one)
+        return _build_index(z)
+
+
+def _build_index(z):
+    """build_index of an open zip."""
     _check_size(z)
     rows = _rows(z, "agency.txt")
     c = next(rows)
