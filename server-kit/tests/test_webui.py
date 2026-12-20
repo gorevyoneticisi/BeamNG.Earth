@@ -18,6 +18,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 import zipfile
@@ -437,6 +438,54 @@ class UpdateTest(unittest.TestCase):
             p.wait(15)
             gh.httpd.shutdown()
             gh.httpd.server_close()
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class OverlayRenameTest(unittest.TestCase):
+    """In a container the plugin folder is one of the image's own layers: renaming it fails (overlayfs, EXDEV). The
+    install replaces its contents instead, and a bundle with a folder inside is moved in by copy."""
+
+    def test_install_without_renaming_folders(self):
+        import errno
+        import importlib.util
+        tmp = tempfile.mkdtemp(prefix="bnge-webui-overlay-")
+        try:
+            os.environ.update(BNGE_DATA=os.path.join(tmp, "data"), BNGE_ROOT=os.path.join(tmp, "root"))
+            spec = importlib.util.spec_from_file_location("bnge_app_overlay", APP)
+            app = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(app)
+            plugin = os.path.join(tmp, "root", "Resources", "Server", "BeamNGEarth")
+            os.makedirs(os.path.join(plugin, "old-dir"))
+            with open(os.path.join(plugin, "main.lua"), "w") as f:
+                f.write("-- the image's plugin\n")
+            b = io.BytesIO()
+            with zipfile.ZipFile(b, "w") as z:
+                z.writestr("Resources/Client/beamng_earth.zip", zip_bytes({"x": "y"}))
+                z.writestr("Resources/Server/BeamNGEarth/main.lua", "-- new\n")
+                z.writestr("Resources/Server/BeamNGEarth/lib/util.lua", "-- util\n")
+            bundle = os.path.join(tmp, "bundle.zip")
+            with open(bundle, "wb") as f:
+                f.write(b.getvalue())
+            real_rename, real_replace = os.rename, os.replace
+
+            def refuse_dirs(fn):
+                def go(src, dst, *a, **k):
+                    if os.path.isdir(src):
+                        raise OSError(errno.EXDEV, "Invalid cross-device link", src)
+                    return fn(src, dst, *a, **k)
+                return go
+            with unittest.mock.patch("os.rename", refuse_dirs(real_rename)), \
+                    unittest.mock.patch("os.replace", refuse_dirs(real_replace)):
+                app.install_plugin(bundle, plugin)
+            self.assertEqual(sorted(os.listdir(plugin)), ["lib", "main.lua"])
+            with open(os.path.join(plugin, "main.lua")) as f:
+                self.assertEqual(f.read(), "-- new\n")
+            with open(os.path.join(plugin, "lib", "util.lua")) as f:
+                self.assertEqual(f.read(), "-- util\n")
+            self.assertFalse(os.path.exists(plugin + ".new"))
+        finally:
+            for k in ("BNGE_DATA", "BNGE_ROOT"):
+                os.environ.pop(k, None)
             shutil.rmtree(tmp, ignore_errors=True)
 
 

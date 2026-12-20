@@ -348,11 +348,13 @@ def check_bundle(path):
 
 
 def install_plugin(path, plugin_dir=None):
-    """The bundle's plugin as the server's Resources/Server/BeamNGEarth (the links the entrypoint makes in it to
-    store/, bake/ and spool/ are removed as links: rmtree does not follow them)."""
+    """The bundle's plugin as the server's Resources/Server/BeamNGEarth. Extracted beside it first (a bad bundle leaves
+    the plugin as it was), then the folder's contents replaced, never the folder itself: in a container a folder of the
+    image's own layers cannot be renamed (overlayfs: EXDEV, "Invalid cross-device link"). The links the entrypoint
+    makes in it to store/, bake/ and spool/ are removed as links (their targets on the data drive stay)."""
     plugin_dir = plugin_dir or os.path.dirname(PLUGIN_MAIN)
     members = check_bundle(path)
-    new, old = plugin_dir + ".new", plugin_dir + ".old"
+    new = plugin_dir + ".new"
     shutil.rmtree(new, ignore_errors=True)
     with zipfile.ZipFile(path) as z:
         for n in members:
@@ -360,11 +362,16 @@ def install_plugin(path, plugin_dir=None):
             os.makedirs(os.path.dirname(out), exist_ok=True)
             with z.open(n) as src, open(out, "wb") as dst:
                 shutil.copyfileobj(src, dst)
-    shutil.rmtree(old, ignore_errors=True)
-    if os.path.exists(plugin_dir):
-        os.replace(plugin_dir, old)
-    os.replace(new, plugin_dir)
-    shutil.rmtree(old, ignore_errors=True)
+    os.makedirs(plugin_dir, exist_ok=True)
+    for name in os.listdir(plugin_dir):
+        p = os.path.join(plugin_dir, name)
+        if os.path.islink(p) or not os.path.isdir(p):
+            os.remove(p)
+        else:
+            shutil.rmtree(p)
+    for name in os.listdir(new):
+        shutil.move(os.path.join(new, name), os.path.join(plugin_dir, name))     # (a copy where a rename is refused)
+    shutil.rmtree(new, ignore_errors=True)
 
 
 def install_client(path):
