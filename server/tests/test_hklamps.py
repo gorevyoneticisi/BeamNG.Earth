@@ -655,7 +655,7 @@ class TileTest(unittest.TestCase):
         self.gov = points_at(HK, [(50., 100.), (60., 104.8), (150., 100.)], ["AA0001", "AA0002", "AA0003"])
         rural = roads.road_specs(self.roads)[0].width
         everywhere = lambda la, lo: np.ones(np.shape(la), bool)         # noqa: E731 (a built-up land cover)
-        town = roads.road_specs(self.roads, everywhere, None)[0].width
+        town = roads.road_specs(self.roads, everywhere, None, False)[0].width
         self.assertNotEqual(rural, town, "the land cover changes the width: the lamps must ask the builder's")
         for args, width in ((None, rural), ((everywhere, None, False), town)):
             d = tempfile.TemporaryDirectory()

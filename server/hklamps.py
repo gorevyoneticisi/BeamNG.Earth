@@ -603,7 +603,7 @@ def road_net(frame, layers, near, spec_args=None):
     for feats, rows in layers:
         if len(feats.kind) == 0:
             continue
-        specs = roads.road_specs(feats, urban_fn, widths)    # (the driving side: the layer's own, upstream's left_hand_of)
+        specs = roads.road_specs(feats, urban_fn, widths, left_hand)    # (Hong Kong drives on the left)
         bridges, tunnels = roads.bridge_specs(feats), roads.tunnel_specs(feats)
         boxes = feats.boxes(frame)
         pick = wp._picked(feats, rows, np.arange(len(feats.kind)))
