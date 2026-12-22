@@ -7,6 +7,10 @@ What changed in each release of BeamNG.Earth, newest first.
 ### Fixed
 - Building a road tile should no longer stop with an error on very narrow paved roads (1.6 to 2.0 m wide): they now get no dip (sag) puddles, while their gutter and wheel-path puddles stay. Not yet checked in a game.
 
+- Railway bridges should no longer lie across the road under them: a long railway viaduct now rises over the roads it
+  crosses (#1789, Interstate 95 at Philadelphia airport), and a track over a deep cutting keeps its level instead of
+  dipping into it (#1761, Interstate 71 in Columbus). Not seen in a game yet.
+
 ## 1.11.6 beta (2026-12-21)
 
 **TLDR: which file do I need?**
