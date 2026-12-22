@@ -206,7 +206,8 @@ def norm(x, ord=None, axis=None, keepdims=False):  # noqa: A002 (numpy's name)
     return np.linalg.norm(x, ord, axis, keepdims)
 
 
-BOX_MIN = 16    # a kernel of this many equal weights or more (a moving average): convolve sums it from running sums
+BOX_MIN = 64    # a kernel of this many equal weights or more (a moving average): convolve sums it from running sums (narrower
+                # ones keep the window sums, bit for bit what the Rust deck curves give, PR #1936)
 
 
 def convolve(a, v, mode="full"):
