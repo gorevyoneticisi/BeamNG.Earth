@@ -1866,12 +1866,57 @@ def render_far(imagery, frame, x0, y0, size, px, md, surface, widths=None, pendi
                 pending.update(pend)
             if not complete:
                 revisit.fault()
-    fast.require(559, "cut_ground")
-    out, canopy = fast._ef.cut_ground(squares, i1 - i0 + 1, j1 - j0 + 1, n, px, x0, y0, size,
-                                      i0 * FAR_SQ_M, (j1 + 1) * FAR_SQ_M, ts)
+    out, canopy = _cut_squares(squares, i1 - i0 + 1, j1 - j0 + 1, n, px, x0, y0, size, i0 * FAR_SQ_M,
+                               (j1 + 1) * FAR_SQ_M, ts)
     _fade_tl.last = (out, canopy, t) if canopy is not None else None
     scale = px * px / max(1, sum(used_all.values()))
     return out, {s: int(v * scale) for s, v in used_all.items()}
+
+
+def _cut_taps(v, last):
+    """(the first tap, the second, the second's weight) of the sample places v along an axis of last + 1 texels."""
+    v = np.clip(v, 0.0, float(last))
+    lo = v.astype(np.int64)
+    return lo, np.minimum(lo + 1, last), v - lo
+
+
+def _cut_squares(squares, nx, ny, side, px, x0, y0, size, west, north, spacing):
+    """earthfast.cut_ground's (ground, canopy or None) of a far tile, byte for byte, along the rows and then the columns:
+    the kernel sampled every channel of every texel by itself (24 ms of CPU a tile, this 5). squares: [(rgb, canopy rgb
+    or None)] from the south-west, each north row first."""
+    k = np.arange(px, dtype=np.float64) + 0.5
+    texel = size / px
+    xa, xb, fx = _cut_taps((x0 + k * texel - west) / spacing - 0.5, nx * side - 1)
+    ya, yb, fy = _cut_taps((north - (y0 + size - k * texel)) / spacing - 0.5, ny * side - 1)
+    r0, r1, c0, c1 = int(ya[0]), int(yb[-1]) + 1, int(xa[0]), int(xb[-1]) + 1
+    fx, gx, fy, gy = fx[None, :, None], (1.0 - fx)[None, :, None], fy[:, None, None], (1.0 - fy)[:, None, None]
+
+    def region(which):
+        out = np.empty((r1 - r0, c1 - c0, 3), np.uint8)
+        for j in range(r0 // side, (r1 - 1) // side + 1):
+            for i in range(c0 // side, (c1 - 1) // side + 1):
+                a, b = max(r0, j * side), min(r1, (j + 1) * side)
+                c, d = max(c0, i * side), min(c1, (i + 1) * side)
+                out[a - r0:b - r0, c - c0:d - c0] = \
+                    squares[(ny - 1 - j) * nx + i][which][a - j * side:b - j * side, c - i * side:d - i * side]
+        return out
+
+    def mix(a, axis, i, wi, j, wj):
+        out, more = a.take(i, axis), a.take(j, axis)
+        out *= wi
+        more *= wj
+        out += more
+        return out
+
+    def cut(src):           # (each source row once, not again for every texel under it)
+        out = mix(mix(src.astype(np.float64), 1, xa - c0, gx, xb - c0, fx), 0, ya - r0, gy, yb - r0, fy)
+        return np.rint(out, out).astype(np.uint8)
+    ground = region(0)
+    out = cut(ground)
+    if any(c is None for _, c in squares):
+        return out, None
+    crowns = region(1)
+    return out, out.copy() if np.array_equal(ground, crowns) else cut(crowns)
 
 
 _fade_tl = threading.local()    # .last: (the tile's floor rgb, its canopy rgb, texel m) of this thread's last render_far
