@@ -949,6 +949,8 @@ def _look(w):
         la, lo = float(w.ll[:, 1].mean()), float(w.ll[:, 0].mean())
         sv = w.tag if w.tag in plazas.PAVING else ("bricks" if w.kind == "brick" else "paving_stones")
         look = plazas.paving(sv, la, lo) or plazas.STONE
+        if look == plazas.US_AMBIGUOUS:     # (a US square's brick or pavers, told by its photo: a path's are pavers. Taken
+            look = plazas.PAVERS            # as a look it failed the tile's paths, Miami 2026-12-22)
         return look[0], "tile", look[1]
     return LOOK[w.kind]
 

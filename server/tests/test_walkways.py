@@ -263,6 +263,14 @@ class MeshTest(unittest.TestCase):
         self.assertEqual(got[0][0].shape, (2, 2))
         self.assertAlmostEqual(got[1][1], 2.5 + walkways.KERB_CLIP_ROOM_M)
 
+    def test_us_paving_stones_have_a_look(self):
+        w = walkways.Walk("a", "walk", np.zeros((2, 2)), np.array([[-80.12, 25.81], [-80.12, 25.82]]), 2.0, "stone",
+                          "paving_stones", "tag", None, "", 0.0)
+        w.country = "US"
+        mat, how, rep = walkways._look(w)
+        self.assertIsInstance(mat, str)
+        self.assertGreater(float(rep), 0.0)
+
     def test_no_drawn_walk_no_mesh(self):
         with mock.patch.object(walkways, "_photo", return_value=(None, False)):
             walks = [w for w in walkways.classify(scene()) if not w.drawn]
