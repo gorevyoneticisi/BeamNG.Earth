@@ -5,7 +5,7 @@ players join with Direct Connect to the server's public address and the game por
 
 What is in the container:
 - BeamMP's own server program, tini and the libraries, from the official image
-  `ghcr.io/tecnagamer/beamng.earth-server:1.11.4-beta`.
+  `ghcr.io/tecnagamer/beamng.earth-server:1.11.6-beta`.
 - `webui/app.py`: the web page (settings, mods, log, console, start/stop/restart, updates). It runs the server
   process itself and needs no Docker socket. Python standard library only.
 - The BeamNG.Earth plugin and client mod are downloaded by the web UI from this fork's GitHub releases (the asset

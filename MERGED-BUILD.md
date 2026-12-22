@@ -89,8 +89,8 @@ Upstream already merged parts of these in slices, so their open heads are not me
 ## Rebuilding the Rust module
 
 `python tools/build_native.py` (release; `--fast` for a quicker development build). Rust 1.100 and Visual Studio
-2022 are installed on this PC. earthfast VERSION and fast.MIN_VERSION are 706 (one above dev's 703 and the fork's
-705); a merged PR's own kernel number stays below it.
+2022 are installed on this PC. earthfast VERSION and fast.MIN_VERSION are 708 (above dev's 703 and the reverted fork's
+706); a merged PR's own kernel number stays below it.
 
 ## Fixes made in this build after merging
 
@@ -113,7 +113,7 @@ cross-platform kind; every player on Windows builds alike), and one Hong Kong / 
 ## Releases, the fork and the server kit
 
 - Public fork: https://github.com/gorevyoneticisi/BeamNG.Earth (branch `merged`, the default). VERSION is
-  `1.11.4-beta.<n>` with `merged.<n>` counting this build's releases (semver: it sorts above 1.11.4-beta and its dev
+  `<upstream version>.<n>` (now 1.11.6-beta) with `merged.<n>` counting this build's releases (semver: it sorts above 1.11.4-beta and its dev
   builds, so the update check does not offer upstream's).
 - The packaged app's update check, the BeamMP "install the app" link, the in-game update notice and bug reports point
   to the fork (`updates.REPO`); data sources stay upstream.
@@ -186,3 +186,21 @@ road processes), with two parts of it doing quadratic work on long decks:
   pier candidate); same answers.
 
 The cache key holds the server's code, so after this update every place is built again on its first visit.
+
+## Upstream 1.11.6 and its newest PRs (1.11.6-beta.merged.1, 2026-12-22)
+
+Merged: upstream dev at 8c09ea1d64 (1.11.6 beta: the Overture 2026-12-16.0 index, release tools), and these open PRs:
+
+- Speed: #1997, #2004, #2012 (Revamped roads: the road network, deck tops and junction layout made once, or with less
+  work), #1936, #1945, #1956, #1964, #1974 (the bridge height solve in Rust).
+- Roads and bridges: #2098 (piers and trusses out of the lanes below), #2077 (railway bridges over roads), #1988 (no
+  lamp, gate or barrier in a lane), #2005 (sidewalks out of the lanes), #1995 (no ballast on a road), #2020 (piers in
+  one order), #1795 (puddles on very narrow roads stopped a tile).
+
+#2098's pier placement replaces this build's of 2026-12-20. Kept from this build: piers also clear other chains' lower
+decks by map level (BridgeProfiles._lower_decks, BNE_PIER_DECKS), and roadmesh._piers_clear's check when the deck is
+drawn. None of these PRs says it was tested in the game.
+
+Not taken: #1809 and the PRs stacked on it (the Rust rewrite, unfinished); #1984, #1992, #2001, #2053, #2010, #1983,
+#2019, #2022, #2047, #2079, #2082, #2085, #2105 (they conflict in the plan and road-system format numbers); #1987,
+#1999 (Cargo.toml). The server kit's base image is upstream's 1.11.6-beta.

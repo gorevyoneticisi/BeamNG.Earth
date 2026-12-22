@@ -11,7 +11,7 @@ services:
     build:
       context: .
       args:
-        BASE: ghcr.io/tecnagamer/beamng.earth-server:1.11.4-beta
+        BASE: ghcr.io/tecnagamer/beamng.earth-server:1.11.6-beta
     image: beamng-earth-server-merged:local
     container_name: beamng-earth-server
     restart: unless-stopped

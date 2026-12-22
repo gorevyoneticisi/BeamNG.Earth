@@ -3,7 +3,7 @@
 # BeamNG.Earth plugin and client mod are not baked in: the web UI downloads the bundle from this fork's GitHub
 # releases into the data folder and installs it (the Updates tab). The base image's own plugin folder is removed:
 # the one installed at each start is the bundle's. entrypoint.sh is docker/entrypoint.sh of this tree.
-ARG BASE=ghcr.io/tecnagamer/beamng.earth-server:1.11.4-beta
+ARG BASE=ghcr.io/tecnagamer/beamng.earth-server:1.11.6-beta
 FROM ${BASE}
 
 USER root
