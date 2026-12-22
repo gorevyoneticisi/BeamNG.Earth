@@ -16,6 +16,9 @@ What changed in each release of BeamNG.Earth, newest first.
   Cincinnati's riverfront took about a quarter less time in our test builds; not timed in the game yet). The roads themselves are the same.
 - Sidewalks should no longer lie over the lanes of the street next to them where two streets run close side by side, or where a wide sidewalk turns the corner into a narrower one. Found at Fremantle (near GitHub #524) and Fort Collins (GitHub #1298), checked on drawings of the built road tiles, not seen in a game yet.
 - Railway ballast should no longer lie over the outer lane of a road that runs beside the track (measured at the places of GitHub #479, #1300 and #1655). The ballast now ends at the road's edge, and where the map puts the track inside the road's edge its rails lie level with the ground, as at a crossing. Checked on generated tiles, not yet seen in a game. Needs the rebuilt native module.
+- Bridge supports should no longer stand in the lanes below: a bridge's piers now keep clear of each road's own width
+  and of lower bridges, and a steel truss under a deck is drawn shallower, or left out, where a road passes under it
+  (#1744, #1743). Not seen in a game yet.
 
 ## 1.11.6 beta (2026-12-21)
 

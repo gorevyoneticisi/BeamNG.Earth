@@ -31,6 +31,12 @@ def lower(x=MID, z=8.0, half=6.0):
     return (np.array([[x, -80.0], [x, 80.0]]), half, np.array([z, z]), False)
 
 
+def drawn(**kw):
+    """lower() as pier_sites takes a solved deck: (xy, top z, half width)."""
+    xy, half, z, _ = lower(**kw)
+    return xy, z, half
+
+
 class PierHitsDeckTest(unittest.TestCase):
     def test_a_lower_deck_across_the_footprint(self):
         foot = np.c_[np.full(5, MID), np.linspace(-3.0, 3.0, 5)]
@@ -57,14 +63,14 @@ class PierSitesDecksTest(unittest.TestCase):
         xy, z = upper()
         free = roads.pier_sites(xy, z, 10.0, flat)
         self.assertTrue(any(abs(p[0] - MID) < 1.0 for p in free), "a pier there without the lower deck")
-        ps = roads.pier_sites(xy, z, 10.0, flat, decks=[lower()])
+        ps = roads.pier_sites(xy, z, 10.0, flat, decks=[drawn()])
         self.assertEqual(len(ps), len(free), "moved along, not left out")
         for p in ps:
             self.assertGreater(abs(p[0] - MID), 6.0 + roadmesh.PIER_T / 2, "no pier on the lower deck")
 
     def test_a_higher_deck_changes_nothing(self):
         xy, z = upper()
-        self.assertEqual(roads.pier_sites(xy, z, 10.0, flat, decks=[lower(z=30.0)]),
+        self.assertEqual(roads.pier_sites(xy, z, 10.0, flat, decks=[drawn(z=30.0)]),
                          roads.pier_sites(xy, z, 10.0, flat))
 
 
@@ -95,8 +101,8 @@ class PrecommitDecksTest(unittest.TestCase):
 
     def piers(self, pool, comp, shaped):
         st = _Store()
-        decks = st._pier_decks(comp, pool, shaped, {})
         k = ("up", 0)
+        decks = [(v[1], v[2], v[0].width / 2) for c, v in shaped.items() if c != k] + st._lower_decks(k, comp, pool)
         return st._precommit(k, shaped[k], {}, decks)
 
     def test_another_chains_lower_deck_by_its_level(self):
