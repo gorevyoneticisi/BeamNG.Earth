@@ -116,6 +116,7 @@ mod nvdb_signs;
 mod cachemap;
 mod areacover;
 mod geotiles;
+mod deckpath;
 mod chaingraph;
 mod geocontent;
 mod farcontent;
@@ -6897,6 +6898,7 @@ fn earthfast(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(oriented_box_core, m)?)?;
     m.add_function(wrap_pyfunction!(hash01_test, m)?)?;
     m.add_function(wrap_pyfunction!(hash01, m)?)?;
+    deckpath::register(m)?;
     m.add_function(wrap_pyfunction!(chaingraph::chain_graph, m)?)?;
     m.add_function(wrap_pyfunction!(chaingraph::deck_paths, m)?)?;
     m.add_function(wrap_pyfunction!(chaingraph::deck_constraints, m)?)?;
