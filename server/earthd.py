@@ -14495,6 +14495,8 @@ async def main_async(args, restart=None):
     pagesdata.start_session(args.cache_dir)
     # map data (mapdata.py): land cover for the surfaces, roads; one instance shares its cache locks
     mapdata = None
+    # (the code's fingerprint for the cached items' keys, read once here for every process; revisit.share_source_id)
+    source_wait = asyncio.get_running_loop().run_in_executor(None, revisitmod.share_source_id)
     manifests_wait = None
     try:
         mapdata = (mapdatamod.MapData(args.cache_dir, fetcher=net, use_switch=True)
@@ -14558,6 +14560,7 @@ async def main_async(args, restart=None):
     block_pools, far_pool, photo_pool = [], None, None
     if manifests_wait is not None:              # (the weekly builds decided before any worker can ask: freeze_manifests)
         await asyncio.get_running_loop().run_in_executor(None, manifests_wait)
+    await source_wait                           # (before the workers start: they inherit it)
     snow_pack = None
     if snowmod.WINTER and snowmod.MODE == "real":
         snow_pack = await asyncio.get_running_loop().run_in_executor(None, snowmod.load_pack, net, args.cache_dir)
@@ -14600,6 +14603,8 @@ async def main_async(args, restart=None):
     import mapillaryinputs
     mapillary_token = mapillaryinputs.START_TOKEN = mapillaryinputs.read_profile_token(args.user_dir)
     ctx = multiprocessing.get_context("spawn") if args.block_process == "on" and procs > 1 else None
+    if ctx is not None:
+        poolsmod.skip_main_reimport()
     if ctx is not None and procs > 2:
         for lane in (LANE_REQUEST, LANE_PREFETCH):
             if compact and block_pools:
