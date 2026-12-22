@@ -271,6 +271,7 @@ ENV_INVENTORY = {
     "BNGE_SHARE_PREFETCH_M": (ROUTE, "mpshare: which cells are asked for"),
     "BNGE_SHARE_WAIT_S": (ROUTE, "mpshare: a wait for a cell coming"),
     "BNGE_SHED_MB": (ROUTE, "budget: the shed ceiling (A/B)"),
+    "BNGE_SOURCE_ID": (ROUTE, "revisit.SOURCE_ENV: the source fingerprint the code id is made of, for the workers"),
     "BNGE_SIM_BUMP": (ROUTE, "revisit.SIM_BUMP: in the code id; an older generation's blocks must still be found"),
     "BNGE_SMALL_COMPACT": (ROUTE, "earthd: the small machine's compact pools (process layout)"),
     "BNGE_STACK_DUMP_S": (ROUTE, "blockworker: when a slow tile's stacks are logged"),
@@ -432,7 +433,7 @@ NEW_ROUTE = frozenset({"BNGE_LIVE_LATE", "BNGE_LATE_PROCS", "BNGE_ROAD_SLOTS", "
                        "BNGE_JOBTRACE_RUN", "BNGE_SHORT_CLIMB", "BNGE_MAPDATA_MB", "BNGE_DEM_LEDGER_KEY",
                        "BNGE_LOCKS_LOCAL", "BNGE_XPROC_LOCAL", "BNGE_XPROC_ROOT", "BNGE_DEC_STATS",
                        "BNGE_CACHE_WALK_BACKGROUND", "BNGE_HK_BUILDINGS_WAIT", "BNGE_RANGE_MAP",
-                       "BNGE_VEG_PROCESSES", "BNGE_HK_LAMPS_WAIT"})  # (BeamNG.Earth-Merged)
+                       "BNGE_VEG_PROCESSES", "BNGE_HK_LAMPS_WAIT", "BNGE_SOURCE_ID"})  # (BeamNG.Earth-Merged)
 # 1.11.0's _ENV_IGNORED (v1.11.0-beta, a335e9730), frozen: the rest of the set must stay exactly this.
 A335_IGNORED = frozenset({
     "BNGE_AHEAD_BATCH", "BNGE_BAKE_FETCH", "BNGE_BLOCKCACHE", "BNGE_BLOCKCACHE_MB", "BNGE_BLOCK_NOTE_LOG", "BNGE_BUDGET",
