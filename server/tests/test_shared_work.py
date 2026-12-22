@@ -88,15 +88,30 @@ class SharedWork(unittest.TestCase):
     def test_pads_wait_after_a_fresh_photo(self):
         def server(made):
             info = {} if made is None else {"baseMadeAt": made}
+            now[0] = 100.0
             return types.SimpleNamespace(
                 layout=types.SimpleNamespace(block=512), hm={(1, 0.0, 0.0): info}, hm_stage={}, anchors={1: object()},
                 pads_rebuild=set(), near_visual="detail", base_stale=set()), info
-        with mock.patch.object(earthd, "_base_clock", lambda: 100.0):
-            for made, at in ((None, None), (50.0, None), (98.0, 98.0 + earthd.BASE_AGAIN_S)):
+        now, key, quiet = [100.0], (1, 0.0, 0.0), earthd.PADS_QUIET_S
+        with mock.patch.object(earthd, "_base_clock", lambda: now[0]):
+            for made, at in ((None, 100.0 + quiet), (50.0, 100.0 + quiet), (98.0, 98.0 + earthd.BASE_AGAIN_S)):
                 s, info = server(made)
                 earthd.Server.pads_stale(s)
-                self.assertIn((1, 0.0, 0.0), s.base_stale, "always marked")
+                self.assertIn(key, s.base_stale, "always marked")
                 self.assertEqual(info.get("baseRetryAt"), at)
+            s, info = server(None)      # (pads coming one after another: once they stop, PADS_LATE_S at most)
+            for t in range(100, 140, 3):
+                now[0] = float(t)
+                earthd.Server.pads_stale(s)
+                self.assertEqual(info["baseRetryAt"], min(t + quiet, 100.0 + earthd.PADS_LATE_S))
+            s, info = server(None)      # (stale for another reason, a stand-in's full photo: not held back)
+            s.base_stale.add(key)
+            earthd.Server.pads_stale(s)
+            self.assertNotIn("baseRetryAt", info)
+            s, info = server(None)      # (a wait of base_refresh's own stays)
+            info["baseRetryAt"] = 500.0
+            earthd.Server.pads_stale(s)
+            self.assertEqual(info["baseRetryAt"], 500.0)
 
     def test_fewer_processes_under_a_low_limit(self):
         import budget

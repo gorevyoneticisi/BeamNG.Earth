@@ -505,6 +505,10 @@ BASE_BACKOFF_S = 5.0
 # A block's finished photo marked stale again (a road tile brought a gas station's pad near it) waits this long after its
 # last render: while a first place loaded, the first block's was made 9 times, 2-3 s apart (2026-12-22)
 BASE_AGAIN_S = 10.0
+# ... and once no new pads came for PADS_QUIET_S, PADS_LATE_S after the first of them at most: the road tiles round a new
+# block bring theirs one after another for half a minute, and each finished photo was painted again 10 s later
+PADS_QUIET_S = 4.0
+PADS_LATE_S = 24.0
 BASE_BACKOFF_MAX_S = 60.0
 BASE_PROBE_S = 1.0          # s between looks at a waiting block's data (base_ready) and marks
 # (base_ready is sampled there, not watched: a False between two looks (a vegetation cell built short expiring and
@@ -4720,11 +4724,19 @@ class Server:
                 if self.near_visual == "detail" and (affected is None or any(
                         not str(sid).startswith((surfacemod.FRONTAGE_PAD_PREFIX, surfacemod.LOOSE_PADS))
                         for sid in affected)):
+                    was = key in self.base_stale
                     self.base_stale.add(key)
                     info = self.hm.get(key)
-                    made = info.get("baseMadeAt") if isinstance(info, dict) else None
-                    if made is not None and _base_clock() - made < BASE_AGAIN_S:    # (the next pads with it)
-                        info.setdefault("baseRetryAt", made + BASE_AGAIN_S)
+                    if not isinstance(info, dict):
+                        continue
+                    now = info["padsAt"] = _base_clock()
+                    # (the next pads with it. A block whose photo waits for something else too, a stand-in's full one:
+                    # not held back)
+                    if not was or info.get("padsSince") is not None:
+                        at = min(max(now + PADS_QUIET_S, info.get("baseMadeAt", now - BASE_AGAIN_S) + BASE_AGAIN_S),
+                                 info.setdefault("padsSince", now) + PADS_LATE_S)
+                        if info.get("baseRetryAt") in (None, info.get("padsRetryAt")):      # (no other wait of its own)
+                            info["baseRetryAt"] = info["padsRetryAt"] = at
 
     @staticmethod
     def _ring_meets(anchor, ring, x0, y0, x1, y1):
@@ -13202,6 +13214,7 @@ class Connection:
                 # behind it and came late, 2026-11-05)
                 pool = pick["procs"][0]
                 rev = next(s.base_rev)
+                began = _base_clock()
                 # (one snow snapshot for the refresh: its key, its render and its store, as _base_photo's; the
                 # generation first)
                 gen0, snow = getattr(s, "snow_gen", 0), Server.base_snow(s, anchor, key[1], key[2])
@@ -13252,6 +13265,11 @@ class Connection:
                 if bk is not None:          # (the place's final photo: a later visit's first takes it, revisit)
                     await self.loop.run_in_executor(s.hm_pool, s._base_keep, anchor, key[1], key[2], bk, name, f0)
                 info["baseMadeAt"] = _base_clock()
+                info.pop("padsSince", None)
+                if info.get("padsAt", began) > began:       # (pads that came during the render: not in it, once more)
+                    s.base_stale.add(key)
+                    info["padsSince"] = info["padsAt"]
+                    info["baseRetryAt"] = info["padsRetryAt"] = info["baseMadeAt"] + BASE_AGAIN_S
                 # A predicted block still on the server carries this photo in its first terrain message.
                 if key in getattr(s.hm_sent, "ever", s.hm_sent) or key in s.hm_committed:
                     s.note_base(key, name)
