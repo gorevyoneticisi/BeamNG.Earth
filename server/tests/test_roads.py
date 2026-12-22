@@ -2730,5 +2730,34 @@ class MergedSurfaceTest(unittest.TestCase):
         self.assertEqual(str(f.attrs["osm_surface"][0]), "grass", "the layer's own column unchanged")
 
 
+class LooseCornerTest(unittest.TestCase):
+    """_without_loose_corners: a corner piece with a sidewalk going on from both its ends stays; one that leads to a street
+    side without any is left out, and the sidewalk that joined it ends in a cap."""
+
+    def setUp(self):
+        self.a = {"pts": np.array([[4.0, 1.25, 0.0], [30.0, 1.25, 0.0]]), "side": 1, "w": 2.5, "fid": "a", "caps": (False, True),
+                  "junction": (True, False)}
+        self.b = {"pts": np.array([[1.25, 4.0, 0.0], [1.25, 30.0, 0.0]]), "side": -1, "w": 2.5, "fid": "b",
+                  "caps": (False, True), "junction": (True, False)}
+        import sidewalks
+        ea = sidewalks.run_geometry(self.a["pts"], 1, 2.5)[0][0, :2]
+        eb = sidewalks.run_geometry(self.b["pts"], -1, 2.5)[0][0, :2]
+        self.corner = {"corner": {"arc": np.array([[*ea, 0.0], [1.0, 1.0, 0.0], [*eb, 0.0]]), "road_sides": (("a", 1), ("b", -1))}}
+
+    def test_a_joined_corner_stays(self):
+        walks = [self.corner, self.a, self.b]
+        self.assertIs(roads._without_loose_corners(walks, [self.a, self.b])[0], self.corner)
+        self.assertEqual(self.a["caps"], (False, True))
+
+    def test_a_corner_to_no_sidewalk_goes(self):
+        got = roads._without_loose_corners([self.corner, self.a], [self.a])
+        self.assertEqual([w.get("fid") for w in got], ["a"])
+        self.assertEqual((got[0]["caps"], got[0]["junction"]), ((True, True), (False, False)))
+
+    def test_the_neighbour_tiles_sidewalk_counts_and_a_short_gap_is_kept(self):
+        self.b["pts"] = self.b["pts"] + [0.0, 4.0, 0.0]
+        self.assertEqual(len(roads._without_loose_corners([self.corner, self.a], [self.a, self.b])), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

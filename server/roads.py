@@ -7602,6 +7602,65 @@ def _merge_drives(ranges):
     return out
 
 
+LOOSE_CORNERS_ON = os.environ.get("BNE_LOOSE_CORNERS", "on") != "off"
+CORNER_GAP_M = 6.0      # m from a corner's kerb end to where its street's sidewalk, or the next corner, goes on, at most: one
+                        # that joins is at 0.00, one cut short by a drive or a short block's next corner within 1.5-5.6
+CORNER_JOIN_M = 0.5     # m: a sidewalk's kerb end this near a corner's is joined to it
+
+
+def _without_loose_corners(walks, runs):
+    """walks (build_tile's records) without the corner pieces one of whose two ends no sidewalk goes on from: the piece
+    ended in a slab cut square on the bare ground (Bal Harbour's side streets at Collins Avenue, whose own sidewalk is
+    left out there beside the bridge, 2026-12-22). A sidewalk that joined such a corner ends there with a cap. runs: every
+    sidewalk near the tile before its clipping (runs_near), so a corner at a tile's edge is judged by its neighbour's
+    sidewalks too. BNE_LOOSE_CORNERS=off: as they were."""
+    if not LOOSE_CORNERS_ON or not any("corner" in w for w in walks):
+        return walks
+    import sidewalks
+
+    def kerb_ends(rec):
+        pts = np.asarray(rec["pts"], np.float64)
+        if len(pts) < 2:
+            return None
+        curb, _ = sidewalks.run_geometry(pts, rec["side"], rec.get("w", SIDEWALK["w"]))
+        return curb[[0, -1], :2]
+
+    ends = [((r.get("fid"), r["side"]), kerb_ends(r)) for r in runs if not r.get("median") and not r.get("mapped")]
+    tips_of = [np.asarray(w["corner"]["arc"], np.float64)[[0, -1], :2] for w in walks if "corner" in w]
+    r2, g2 = CORNER_JOIN_M * CORNER_JOIN_M, CORNER_GAP_M * CORNER_GAP_M
+
+    def joined(q, key, own):
+        """Does a sidewalk of the street key ((road, side); None: any), or another corner than own, go on near q?"""
+        near = [e for k, e in ends if e is not None and (key is None or k == key)] + [t for t in tips_of if t is not own]
+        return any(bool((((e - q) * (e - q)).sum(1) <= g2).any()) for e in near)
+
+    loose, keep = [], []
+    at = iter(tips_of)
+    for wk in walks:
+        if "corner" in wk:
+            tips = next(at)
+            keys = wk["corner"].get("road_sides") or (None, None)
+            keys = [None if k is None else tuple(k) for k in (keys[0], keys[-1])]
+            if not (joined(tips[0], keys[0], tips) and joined(tips[1], keys[1], tips)):
+                loose.append(tips)
+                continue
+        keep.append(wk)
+    if not loose:
+        return walks
+    tips = np.concatenate(loose)
+    for wk in keep:
+        if "pts" not in wk or not any(wk.get("junction") or ()):
+            continue
+        e = kerb_ends(wk)
+        if e is None:
+            continue
+        hit = [bool(j) and bool((((tips - q) * (tips - q)).sum(1) <= r2).any()) for j, q in zip(wk["junction"], e)]
+        if any(hit):
+            wk["caps"] = tuple(bool(c) or h for c, h in zip(wk["caps"], hit))
+            wk["junction"] = tuple(bool(j) and not h for j, h in zip(wk["junction"], hit))
+    return keep
+
+
 def _mapped_walk_half(line, width):
     """Conservative footprint radius, including the mitres of a vertical-backed slab."""
     import sidewalks
@@ -16820,6 +16879,7 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
                 if len(points):
                     wk['europe'] = wk.get('europe', False) or bool(european(*points[len(points)//2]))
         walks[:] = _without_median_returns(walks)
+        walks[:] = _without_loose_corners(walks, runs_near)
         import sidewalks
         walks[:] = sidewalks.clear_overlaps(walks)
         drain_runs = [(wk, wk.pop("drain_ends")) for wk in walks if "drain_ends" in wk]
