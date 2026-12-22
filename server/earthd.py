@@ -713,7 +713,7 @@ def veg_processes(env=None, small=None):
             pass
     if small is None:
         import budget
-        small = budget.small()
+        small = budget.small() or budget.tight()
     return 1 if small else VEG_PROCESSES_DEFAULT
 SLOW_SELECT_S = 0.25            # a far-tile selection (update_far, on the event loop) slower than this is logged
 SELECT_SLACK_EPS = 1e-3          # m: a pose skips the far selection only when it moved less than its slack by this much
@@ -14786,7 +14786,7 @@ async def main_async(args, restart=None):
         # map data cells ahead (Server.map_ahead, PR #1516): below the road tiles, like them
         import budget
         server.map_ahead_pool = poolsmod.RespawningPool(
-            "map ahead", 1 if budget.small() else MAP_AHEAD_PROCESSES, mp_context=ctx, initializer=blockworker.init,
+            "map ahead", 1 if budget.small() or budget.tight() else MAP_AHEAD_PROCESSES, mp_context=ctx, initializer=blockworker.init,
             initargs=(args.cache_dir, args.offline, args.roads == "on",
                       args.grading == "on" and args.roads == "on",
                       args.road_widths == "on" and args.roads == "on", args.surface == "on", None,
@@ -15316,6 +15316,8 @@ def machine_profile(args, small):
         # (by the threads, and at most what the RAM limit holds: budget.desktop_sizes, ~1.2 GB a road process)
         sizes = budget.desktop_sizes()
         args.road_processes = min(budget.road_processes(), sizes[4]) if sizes else budget.road_processes()
+        if budget.tight():
+            args.road_processes = min(args.road_processes, budget.TIGHT_ROAD_PROCESSES)
         log.info("road-tile processes: %d (%d threads, %.0f GB of RAM, the server's limit %.1f GB)",
                  args.road_processes, os.cpu_count() or 0, budget.total_gb() or 0, budget.LIMIT_MB / 1024)
     # more far-tile processes on a big machine, used while the 3D map is open (Server.far_limit), at most what the RAM
@@ -15327,6 +15329,8 @@ def machine_profile(args, small):
         sizes = budget.desktop_sizes()
         args.far_max = max(args.workers, min((os.cpu_count() or 4) - 4, FAR_MAX_DESKTOP, sizes[5] if sizes else 99,
                                              FAR_PER_CORE * _chosen_cores() or 99))
+        if budget.tight():
+            args.far_max = args.workers
         log.info("far-tile processes: %d (%d at once while driving)", args.far_max, min(args.workers, FAR_DRIVE))
 
 FAR_PER_CORE = 2            # far-tile processes per server core the player chose (machine_profile's far_max)

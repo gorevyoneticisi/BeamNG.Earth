@@ -188,6 +188,18 @@ def desktop_sizes(limit=None):
     return tuple(int(x) for x in fast.ram_desktop_sizes(limit))
 
 
+# A desktop with its server held to this or less: fewer worker processes. Each holds ~450 MB before its first job and its
+# own copy of the caches: 17 of them stood at 14.8 GB of an 8 GB limit on a 24 GB laptop, 0.6 GB free and the game paged
+# out (Miami, 2026-12-22). BNGE_TIGHT_PROCS=off: as before
+TIGHT_MB = 10 * 1024
+TIGHT_ROAD_PROCESSES = 3
+
+
+def tight():
+    """Is this a desktop's server with a RAM limit too low for a desktop's worker processes?"""
+    return bool(LIMIT_MB) and LIMIT_MB <= TIGHT_MB and os.environ.get("BNGE_TIGHT_PROCS", "on") != "off"
+
+
 def lean(gb=None):
     """Is this machine on one of the lean tiers (lean, emergency)?"""
     return tier(gb) in ("lean", "emergency")

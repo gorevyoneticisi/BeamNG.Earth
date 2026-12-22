@@ -98,6 +98,23 @@ class SharedWork(unittest.TestCase):
                 self.assertIn((1, 0.0, 0.0), s.base_stale, "always marked")
                 self.assertEqual(info.get("baseRetryAt"), at)
 
+    def test_fewer_processes_under_a_low_limit(self):
+        import budget
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("BNGE_TIGHT_PROCS", None)
+            for mb, want in ((0, False), (8192, True), (10240, True), (12288, False)):
+                with mock.patch.object(budget, "LIMIT_MB", mb):
+                    self.assertEqual(budget.tight(), want, mb)
+
+    def test_walk_patch_has_its_own_material(self):
+        import json
+        import sidewalks
+        self.assertIn("bne_walk_patch", sidewalks.TOWN_MATERIALS)
+        p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "mod", "beamng_earth", "levels",
+                         "beamng_earth", "art", "shapes", "beamngEarth", "eu_surfaces", "main.materials.json")
+        with open(p, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["bne_walk_patch"]["mapTo"], "bne_walk_patch")
+
 
 if __name__ == "__main__":
     unittest.main()

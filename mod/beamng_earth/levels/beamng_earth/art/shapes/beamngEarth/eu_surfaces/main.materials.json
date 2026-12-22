@@ -51,10 +51,18 @@
     "translucentZWrite": true,
     "Stages": [
       {
-        "baseColorFactor": [0.35, 0.35, 0.35, 1],
+        "baseColorFactor": [
+          0.35,
+          0.35,
+          0.35,
+          1
+        ],
         "detailMap": "/assets/materials/terrain/asphalt/asphalt/t_asphalt_b.png",
         "detailMapUseUV": 0,
-        "detailScale": [1, 1],
+        "detailScale": [
+          1,
+          1
+        ],
         "detailBaseColorMapStrength": 1,
         "detailNormalMap": "/assets/materials/terrain/asphalt/asphalt/t_asphalt_nm.png",
         "normalDetailMapUseUV": 0,
@@ -255,5 +263,30 @@
       }
     ],
     "doubleSided": false
+  },
+  "bne_walk_patch": {
+    "name": "bne_walk_patch",
+    "mapTo": "bne_walk_patch",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "5b0c6c1e-3f0e-4c0a-9d0b-6a1f0f6f2c11",
+    "Stages": [
+      {
+        "baseColorMap": "/assets/materials/decalroad/asphalt/wca_AsphaltRoad_joint_03/t_asphalt_repair_joint_03_b.color.png",
+        "normalMap": "/assets/materials/decalroad/asphalt/wca_AsphaltRoad_joint_03/t_asphalt_repair_joint_03_nm.normal.png",
+        "opacityMap": "/assets/materials/decalroad/asphalt/wca_AsphaltRoad_joint_03/t_asphalt_repair_joint_03_o.data.png",
+        "roughnessMap": "/assets/materials/decalroad/asphalt/AsphaltRoad_joint_03/t_asphalt_repair_joint_03_r.data.png"
+      },
+      {},
+      {},
+      {}
+    ],
+    "alphaRef": 150,
+    "annotation": "ASPHALT",
+    "castShadows": false,
+    "dynamicCubemap": true,
+    "specularStrength0": "0",
+    "translucent": true,
+    "translucentZWrite": true
   }
 }

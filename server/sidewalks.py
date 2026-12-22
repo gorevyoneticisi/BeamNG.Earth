@@ -76,7 +76,7 @@ EU_SLAB = {"asphalt": 5, "brick": 3,
 BRICK = 3
 TOWN_PAVERS, TOWN_SETT = len(MATERIALS), len(MATERIALS) + 1
 TOWN_MATERIALS = (*MATERIALS[:3], "eca_bld_bricks_dark", *MATERIALS[4:], "italy_sidewalk_tiles", "italy_cobblestone",
-                  "road_crack", "m_dirty_ground", "repair1_west_coast_usa", "m_gm_concrete_plain",
+                  "road_crack", "m_dirty_ground", "bne_walk_patch", "m_gm_concrete_plain",
                   "road_asphalt_2lane", "m_dirt_road")
 TOWN_FOOTWAY = {"asphalt": TOWN_MATERIALS.index("road_asphalt_2lane"),
                 "light_asphalt": TOWN_MATERIALS.index("road_asphalt_2lane"),

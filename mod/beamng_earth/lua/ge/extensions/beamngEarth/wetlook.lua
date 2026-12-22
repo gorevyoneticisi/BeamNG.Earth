@@ -63,7 +63,7 @@ M.CLASSES = {
 -- Material names (exact) and name prefixes (patterns anchored at the start) per class.
 M.NAMES = {
   road_asphalt_2lane = 'asphalt', bne_bridge_asphalt = 'asphalt', bne_eu_asphalt_walk = 'asphalt',
-  repair1_west_coast_usa = 'asphalt', road_crack = 'asphalt',
+  repair1_west_coast_usa = 'asphalt', bne_walk_patch = 'asphalt', road_crack = 'asphalt',
   sidewalk_concrete = 'concrete', sidewalk1 = 'concrete', curbs = 'concrete', gutter1 = 'concrete',
   m_gm_concrete_plain = 'concrete', italy_sidewalk_tiles = 'concrete', italy_cobblestone = 'concrete',
   bne_highway_concrete = 'concrete', bne_bridge_concrete = 'concrete', bne_deck_concrete = 'concrete', bne_eu_curb = 'concrete',
