@@ -19,6 +19,7 @@ What changed in each release of BeamNG.Earth, newest first.
 - Bridge supports should no longer stand in the lanes below: a bridge's piers now keep clear of each road's own width
   and of lower bridges, and a steel truss under a deck is drawn shallower, or left out, where a road passes under it
   (#1744, #1743). Not seen in a game yet.
+- Street lamps, level crossing signs and gates should no longer stand in the road: any that ended up inside the road as it is drawn is moved beside it, or left out where there is no room (GitHub #1428, #1300, #1655, #667). Guard rail pieces that crossed or ran inside the lanes are left out too. Checked on generated tiles, not yet seen in a game.
 
 ## 1.11.6 beta (2026-12-21)
 

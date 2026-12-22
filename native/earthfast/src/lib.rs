@@ -169,6 +169,7 @@ mod mdhtml;
 mod reportpack;
 mod farrestore;
 mod roadlanes;
+mod laneclear;
 mod propassembly;
 mod waytags;
 mod pmtiles;
@@ -7680,6 +7681,8 @@ fn earthfast(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // layered rule for BNE_RACEWAY_DIG: a raceway ending on another gives way to it, raceway_dominance)
     // 440: racejoin's joins with their reach (5-tuples), raceway_join_reach, through lines at a node; race_dig_floor's
     // round_up_at (the coordinator's range 440-449 for this branch)
+    m.add_function(wrap_pyfunction!(laneclear::lane_posts, m)?)?;
+    m.add_function(wrap_pyfunction!(laneclear::lane_barriers, m)?)?;
     m.add_function(wrap_pyfunction!(propassembly::assembly_cull, m)?)?;
     m.add_function(wrap_pyfunction!(propassembly::wire_cull, m)?)?;
     m.add_function(wrap_pyfunction!(propassembly::wire_assembly_cull, m)?)?;
@@ -8142,6 +8145,6 @@ fn earthfast(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(cisbld::cis_facade, m)?)?;
     m.add_function(wrap_pyfunction!(cisbld::cis_modules, m)?)?;
     m.add_function(wrap_pyfunction!(hedgerows::bdtopo_hedgerows, m)?)?;   // (PR #1425: IGN BD TOPO haie hedgerows)
-    m.add("VERSION", 707)?;  // (707, BeamNG.Earth-Merged: upstream dev 703 + the PRs' kernels, the drivability fork reverted (its 706 build has its own kernel signatures: it must not load))
+    m.add("VERSION", 708)?;  // (708: upstream 1.11.6 and its deck, pier and road-system PRs; 707, BeamNG.Earth-Merged: upstream dev 703 + the PRs' kernels, the drivability fork reverted (its 706 build has its own kernel signatures: it must not load))
     Ok(())
 }
