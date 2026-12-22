@@ -211,3 +211,18 @@ Under the Haulover bridge (Bal Harbour, 25.8988 N, 80.1246 W) two streets 0.7-1 
 the deck's clearance and lay under the sea. Standard roads keep a dip UNDER_SEA_M over the sea (grading.py); the
 Revamped profile solve did not. native/roadsys prof.rs off_sea keeps the same rule and numbers (QP_FORMAT 12,
 BNE_ROADSYS 18). That block rebuilt with the player's switches: the two streets at +0.5 m, no inland ground under the sea.
+
+## Less repeated server work (2026-12-22)
+
+Measured with the real server on a simulated 3 km drive in Miami Beach, everything built fresh, 8 GB, Revamped roads
+off: 955 CPU-s before, 705 after (one run each; runs differ by some percent).
+
+- The footpaths' road clip (walkways._clip_roads) is in Rust: 36 to 1.5 CPU-s. A point is cut when any road reaches it;
+  before, only the nearest road's half width was looked at.
+- Route shields (routerepeaters): the ways read from the road tags' file are kept in route-ways/ by release, and the
+  candidates in memory also without the memberships' index. That index does not load here at the moment ("Unsupported
+  route membership manifest"), and nothing was kept without it: 97 to 37 CPU-s for the sign tiles.
+- The far ground's 1 km squares are shared by the processes (genfar/ in the cache, per server run): 175 renders to 54 for
+  the same 44 squares. BNE_FAR_SHARED=off: as before.
+- A block's photo marked again by a gas station's pad waits until 10 s after its last render (BASE_AGAIN_S): the first
+  block's was made 9 times while a new place loaded.

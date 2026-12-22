@@ -502,6 +502,9 @@ BASE_SHIFT_M = heightmap.SQUARE / 2
 # Only when the next try is made: never what a render makes. (Capped at a minute: a block process's state that clears
 # with nothing this process sees, its own fits or cells, is not tried 5 min late.)
 BASE_BACKOFF_S = 5.0
+# A block's finished photo marked stale again (a road tile brought a gas station's pad near it) waits this long after its
+# last render: while a first place loaded, the first block's was made 9 times, 2-3 s apart (2026-12-22)
+BASE_AGAIN_S = 10.0
 BASE_BACKOFF_MAX_S = 60.0
 BASE_PROBE_S = 1.0          # s between looks at a waiting block's data (base_ready) and marks
 # (base_ready is sampled there, not watched: a False between two looks (a vegetation cell built short expiring and
@@ -4715,6 +4718,10 @@ class Server:
                 if self.near_visual == "detail" and (affected is None or any(
                         not sid.startswith(surfacemod.FRONTAGE_PAD_PREFIX) for sid in affected)):
                     self.base_stale.add(key)
+                    info = self.hm.get(key)
+                    made = info.get("baseMadeAt") if isinstance(info, dict) else None
+                    if made is not None and _base_clock() - made < BASE_AGAIN_S:    # (the next pads with it)
+                        info.setdefault("baseRetryAt", made + BASE_AGAIN_S)
 
     @staticmethod
     def _ring_meets(anchor, ring, x0, y0, x1, y1):
@@ -13239,6 +13246,7 @@ class Connection:
                                                and after is not None and after == before, gen0, pick)
                 if bk is not None:          # (the place's final photo: a later visit's first takes it, revisit)
                     await self.loop.run_in_executor(s.hm_pool, s._base_keep, anchor, key[1], key[2], bk, name, f0)
+                info["baseMadeAt"] = _base_clock()
                 # A predicted block still on the server carries this photo in its first terrain message.
                 if key in getattr(s.hm_sent, "ever", s.hm_sent) or key in s.hm_committed:
                     s.note_base(key, name)

@@ -24,6 +24,7 @@ import routerelations
 
 log = logging.getLogger("earthd.route_repeaters")
 CANDIDATE_CACHE_VERSION = 2
+WAYS_CACHE_VERSION = 1        # raise with any change to what read_routes returns
 
 CELL_DEG = .1
 SEPARATION_M = routeindex.SHIELD_SPACING        # duplicate suppression only; stations come from junctions
@@ -146,6 +147,8 @@ class Source:
         self.saved = Path(raw_dir)/'route-candidates-v2'
         self.retry_at = OrderedDict()
         self.persisted = OrderedDict()
+        self.ways = OrderedDict()   # (road tags' release, x, y) -> read_routes' answer
+        self.ways_dir = Path(raw_dir)/'route-ways'
         self.warned = -float("inf")
 
     def _saved_cell(self, path, snapshot):
@@ -207,6 +210,47 @@ class Source:
             log.debug('Cannot save shield candidates: %s', error)
         return result
 
+    def _ways(self, version, remote, area, x, y):
+        """read_routes of cell x, y, kept in memory and on disk by the road tags' release: while the memberships' index
+        was missing nothing of a cell was kept, and each signs process read the tags' file again for every tile
+        (42 CPU-s in a 3 km Miami drive, 2026-12-22)."""
+        key = str(version), x, y
+        ways = self.ways.get(key)
+        if ways is None:
+            path = self.ways_dir/f'{x}_{y}.json'
+            try:
+                data = json.loads(path.read_text(encoding='utf-8'))
+                if data['format'] == WAYS_CACHE_VERSION and data['tags'] == key[0] and data['area'] == list(area):
+                    ways = [(int(w), np.array(line, np.float64).reshape(-1, 2), attrs) for w, line, attrs in data['ways']]
+            except (OSError, ValueError, KeyError, TypeError):
+                pass
+            if ways is None:
+                ways = read_routes(self.tags, remote, area)
+                temp = None
+                try:
+                    body = json.dumps(dict(format=WAYS_CACHE_VERSION, tags=key[0], area=list(area),
+                                           ways=[(w, np.asarray(line, np.float64).tolist(), attrs)
+                                                 for w, line, attrs in ways]))
+                    self.ways_dir.mkdir(parents=True, exist_ok=True)
+                    fd, temp = tempfile.mkstemp(prefix=path.stem+'-', suffix='.tmp', dir=self.ways_dir)
+                    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+                        f.write(body)
+                    os.replace(temp, path)
+                    temp = None
+                except (OSError, TypeError, ValueError) as error:
+                    log.debug('Cannot save route ways: %s', error)
+                finally:
+                    if temp is not None:
+                        try:
+                            os.remove(temp)
+                        except OSError:
+                            pass
+            self.ways[key] = ways
+            while len(self.ways) > 8:
+                self.ways.popitem(last=False)
+        self.ways.move_to_end(key)
+        return ways
+
     def _online_cell(self, x, y, snapshot):
         index = snapshot.index
         for attempt in (0, 1):
@@ -218,11 +262,12 @@ class Source:
                 dx = dy/max(.25, dmath.cos(math.radians(max(abs(box[1]), abs(box[3]))+dy)))
                 area = (box[0]-dx, box[1]-dy, box[2]+dx, box[3]+dy)
                 try:
-                    ways=read_routes(self.tags,remote,area)
+                    ways=self._ways(version,remote,area,x,y)
                     relations = index.query(wid for wid, _, _ in ways) if index is not None else {}
                     result = thin(candidates(ways, relations), box)
-                    if index is None or not index.ready:
+                    if index is not None and not index.ready:
                         return result  # explicit refs work now; retry memberships on the next cell request
+                    # (without an index: kept under no membership's key, so an index that comes is still used at once)
                     self.cache[key] = result
                 except osmtags.rangeread.Changed:
                     self.tags._forget()

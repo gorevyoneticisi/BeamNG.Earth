@@ -960,6 +960,19 @@ def _clip_roads(c, drives):
     on = np.zeros(len(c), bool)
     if not drives or not len(c):
         return on
+    import fast
+    if fast.AVAILABLE and hasattr(fast._ef, "points_near_segments"):
+        # (in Rust, any road within its own reach: this test was 5 % of the server's CPU on a Miami drive in numpy, every
+        # corner of every strip against every road of the cells, 2026-12-22)
+        lo, hi = c.min(0), c.max(0)
+        near = [(np.asarray(xy, np.float64), float(hw) + ROAD_CLIP_EXTRA_M) for xy, hw, _t in drives]
+        near = [(xy, r) for xy, r in near if len(xy) >= 2 and xy[:, 0].max() >= lo[0] - r and xy[:, 0].min() <= hi[0] + r
+                and xy[:, 1].max() >= lo[1] - r and xy[:, 1].min() <= hi[1] + r]
+        if not near:
+            return on
+        return np.asarray(fast._ef.points_near_segments(
+            np.ascontiguousarray(c, np.float64), np.concatenate([xy[:-1, :2] for xy, _ in near]),
+            np.concatenate([xy[1:, :2] for xy, _ in near]), np.concatenate([np.full(len(xy) - 1, r) for xy, r in near])), bool)
     d, j = _dist_to_lines(c, drives)
     hw = np.array([drives[x][1] if x >= 0 else 0.0 for x in j])
     return d < hw + ROAD_CLIP_EXTRA_M

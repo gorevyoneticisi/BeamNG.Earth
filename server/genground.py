@@ -59,6 +59,7 @@ import logging
 import os
 import threading
 import time
+import zlib
 
 import numpy as np
 
@@ -1650,6 +1651,11 @@ FADE_NEAR_M = 1.0               # a mip texel this fine or finer: all forest flo
 FADE_FAR_M = 2.0                # ... this coarse or coarser: the canopy's colour (the plain photo's L2 on: 2 m)
 FAR_SQ_MAX = 32
 FAR_RETRY_S = 60.0
+# A finished square is shared by the server's processes (a file in this run's folder): each far worker made its own copy,
+# 44 squares rendered 175 times in a 3 km Miami drive, 36 of their 46 CPU-s (2026-12-22). BNE_FAR_SHARED=off: as before
+FAR_SHARED = os.environ.get("BNE_FAR_SHARED", "on") != "off"
+FAR_SHARE_WAIT_S = 5.0          # s another process's square in the making is waited for, then made here too
+_far_runs = {}                  # map data cache folder -> this run's folder of squares
 _far_sq = {}                    # key -> (time, complete, rgb (n, n, 3), used, pending markers)
 _far_lock = threading.Lock()
 _far_tl = threading.local()     # .on: inside render_far (tree_floor neither waits for nor asks for trees)
@@ -1702,6 +1708,80 @@ def _far_square(imagery, frame, i, j, ts, md, surface, widths, veg, share=1.0):
         if not got[1]:
             revisit.fault()
         return got[2], got[3], got[1], got[4], got[5]
+    path = _far_path(md, (org, i, j, ts, key[4], surface is not None, widths is not None, bool(veg), key[8]))
+    mine = False
+    if path is not None:
+        import xproc
+        try:
+            kept, mine = xproc.once(path + ".lock", lambda: _far_load(path), FAR_SHARE_WAIT_S)
+        except OSError:
+            kept = None
+        if kept is not None:
+            rgb, used, crgb = kept
+            _far_keep(key, (now, True, rgb, used, frozenset(), crgb))
+            return rgb, used, True, frozenset(), crgb
+    try:
+        return _far_square_made(imagery, frame, i, j, ts, md, surface, widths, veg, share, key, now, path)
+    finally:
+        if mine:
+            xproc.release(path + ".lock")
+
+
+def _far_path(md, key):
+    """The file square key is shared in, or None (off, or no map data cache: a test's stand-in)."""
+    root = getattr(md, "cache_dir", None)
+    if not FAR_SHARED or not isinstance(root, (str, os.PathLike)):
+        return None
+    try:
+        run = _far_runs.get(str(root))
+        if run is None:
+            import xproc
+            run = _far_runs[str(root)] = xproc.run_dir(os.path.join(root, "genfar"))
+        name = hashlib.sha256(repr((key, far_key(md, key[7]))).encode()).hexdigest()[:32]
+        return os.path.join(run, name + ".sq")
+    except OSError:
+        return None
+
+
+def _far_load(path):
+    """(rgb, used, canopy rgb or None) of a shared square, or None (not there, or not whole)."""
+    try:
+        with open(path, "rb") as f:
+            head = json.loads(f.readline())
+            body = zlib.decompress(f.read())
+        n = int(head["n"])
+        parts = np.frombuffer(body, np.uint8).reshape(2 if head["canopy"] else 1, n, n, 3)
+        return parts[0], dict(head["used"]), parts[1] if head["canopy"] else None
+    except (OSError, ValueError, KeyError, TypeError, zlib.error):
+        return None
+
+
+def _far_store(path, rgb, used, crgb):
+    """Shares a finished square; one that cannot be written is only not shared."""
+    tmp = f"{path}.{os.getpid()}.{threading.get_ident()}.tmp"
+    try:
+        parts = [np.ascontiguousarray(a, np.uint8) for a in (rgb, crgb) if a is not None]
+        head = json.dumps(dict(n=len(rgb), canopy=crgb is not None, used=[[str(s), int(v)] for s, v in (used or {}).items()]))
+        with open(tmp, "wb") as f:
+            f.write(head.encode() + b"\n" + zlib.compress(b"".join(a.tobytes() for a in parts), 1))
+        os.replace(tmp, path)
+    except (OSError, TypeError, ValueError) as e:
+        log.debug("generated ground: far square not shared: %s", e)
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
+def _far_keep(key, entry):
+    with _far_lock:
+        while len(_far_sq) >= FAR_SQ_MAX:
+            _far_sq.pop(next(iter(_far_sq)))
+        _far_sq[key] = entry
+
+
+def _far_square_made(imagery, frame, i, j, ts, md, surface, widths, veg, share, key, now, path):
+    """_far_square's render, kept in this process and, finished, shared in path."""
     n = int(round(FAR_SQ_M / ts))
     pend = set()
     cout = []
@@ -1715,10 +1795,9 @@ def _far_square(imagery, frame, i, j, ts, md, surface, widths, veg, share=1.0):
         _far_tl.on = False
     complete = GEN_PENDING not in pend and revisit.saveable(rb)
     pend.discard(GEN_PENDING)
-    with _far_lock:
-        while len(_far_sq) >= FAR_SQ_MAX:
-            _far_sq.pop(next(iter(_far_sq)))
-        _far_sq[key] = (now, complete and not pend, rgb, used, frozenset(pend), cout[0] if cout else None)
+    _far_keep(key, (now, complete and not pend, rgb, used, frozenset(pend), cout[0] if cout else None))
+    if path is not None and complete and not pend:
+        _far_store(path, rgb, used, cout[0] if cout else None)
     return rgb, used, complete and not pend, frozenset(pend), cout[0] if cout else None
 
 
