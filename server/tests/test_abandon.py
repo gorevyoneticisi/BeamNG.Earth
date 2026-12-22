@@ -108,6 +108,24 @@ class RunningJobGivesUpTest(unittest.TestCase):
             os.utime(os.path.join(d, blockworker.ABANDONED_FILE), ns=(1, 1))     # (a new mtime for sure)
             self.assertFalse(blockworker.abandoned(d, 3))
 
+    def test_a_jobs_check_looks_at_the_file_now_and_then(self):
+        from unittest import mock
+        import blockworker
+        import xproc
+        now, looks, left = [10.0], [], [False]
+        with mock.patch.object(blockworker, "abandoned", lambda d, a: looks.append(a) or left[0]), \
+                mock.patch.object(blockworker.time, "monotonic", lambda: now[0]):
+            with blockworker._abandon_check("d", 3):
+                self.assertFalse(xproc._cancelled(), "looked at once")
+                left[0] = True
+                self.assertFalse(xproc._cancelled(), "not looked at again yet")
+                self.assertEqual(looks, [3])
+                now[0] += blockworker.ABANDON_LOOK_S
+                self.assertTrue(xproc._cancelled())
+            with blockworker._abandon_check("d", 4):
+                self.assertTrue(xproc._cancelled(), "the next job looks for itself")
+        self.assertFalse(xproc._cancelled())
+
     def test_stage_marks_and_plan_waits_give_up(self):
         import blockworker
         import xproc

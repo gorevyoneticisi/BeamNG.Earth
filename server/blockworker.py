@@ -2057,6 +2057,9 @@ def _read_abandoned(p):
     return None
 
 
+ABANDON_LOOK_S = 0.05           # a job's cancel check looks at the file this often at most (each look a file stat)
+
+
 class _abandon_check:
     """While a job of anchor aid runs: its waits for other processes' road plans (xproc.once) and its stages
     (_stage_clock's mark) raise pools.Abandoned once a teleport leaves aid (the user, 2026-11-11: "stop generating
@@ -2066,7 +2069,14 @@ class _abandon_check:
         self.out_dir, self.aid = out_dir, aid
 
     def __enter__(self):
-        xproc.set_cancel(lambda: abandoned(self.out_dir, self.aid))
+        seen = [False, 0.0]     # (left, the next look's time)
+
+        def check():
+            now = time.monotonic()
+            if now >= seen[1]:
+                seen[:] = abandoned(self.out_dir, self.aid), now + ABANDON_LOOK_S
+            return seen[0]
+        xproc.set_cancel(check)
 
     def __exit__(self, *exc):
         xproc.set_cancel(None)
