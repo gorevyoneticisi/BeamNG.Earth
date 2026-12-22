@@ -34,6 +34,7 @@ import mapcells
 import natural
 import pacer
 import revisit
+import sharedmem
 import cache as cachemod
 import staging
 
@@ -160,7 +161,7 @@ class _Blocks:
     """One plane of a block-stored raster (_open_raw) read as the 2-D array it was: a[j, i] for integer (arrays of)
     indices, .shape, np.asarray(a) for all of it (cell_shores); .raw, the slots' RAW_DTYPE records as bytes, one
     object for a raster's three planes (SeaCarver.water's lookup: earthfast.sea_cell_lookup)."""
-    __slots__ = ("idx", "data", "shape", "dtype", "raw")
+    __slots__ = ("idx", "data", "shape", "dtype", "raw", "keep")     # (keep: sharedmem.take_any's, when shared)
 
     def __init__(self, idx, data, shape, raw):
         self.idx, self.data, self.shape, self.dtype, self.raw = idx, data, shape, data.dtype, raw
@@ -218,15 +219,17 @@ def _in_blocks(r):
     return _planes(idx, data, n)
 
 
+def _raw_bytes(r):
+    """A raster's blocks as the raw file holds them (_raw_planes reads them)."""
+    idx, data, n = _pack(r)
+    head = np.array([RAW_MAGIC, RAW_BLOCK_PX, idx.shape[0], len(data), n], "<i4")
+    return np.concatenate([head.view(np.uint8), idx.view(np.uint8).ravel(), data.view(np.uint8).ravel()])
+
+
 def _write_raw(raw, r):
     if not raw:
         return
-    idx, data, n = _pack(r)
-    b = RAW_BLOCK_PX
-    m = idx.shape[0]
-    head = np.array([RAW_MAGIC, b, m, len(data), n], "<i4")
-    buf = np.concatenate([head.view(np.uint8), idx.view(np.uint8).ravel(),
-                          data.view(np.uint8).ravel()])
+    buf = _raw_bytes(r)
     tmp = f"{raw}.{os.getpid()}.{threading.get_ident()}.tmp"
     try:
         os.makedirs(os.path.dirname(raw), exist_ok=True)
@@ -253,7 +256,11 @@ def _npz_raster(f):
 
 
 def _open_raw(raw):
-    buf = np.asarray(np.load(raw, mmap_mode="r", allow_pickle=False))   # (a plain view: np.memmap's per-slice hooks)
+    return _raw_planes(np.asarray(np.load(raw, mmap_mode="r", allow_pickle=False)))  # (a plain view: np.memmap's hooks)
+
+
+def _raw_planes(buf):
+    """The raster (_planes) of a raw file's bytes, _raw_bytes; ValueError when they are none."""
     if buf.dtype != np.uint8 or buf.ndim != 1 or len(buf) < 4 * RAW_HEAD:
         raise ValueError(f"not a raster: {buf.dtype} {buf.shape}")
     magic, b, m, k, n = (int(v) for v in buf[:4 * RAW_HEAD].view("<i4"))
@@ -643,6 +650,9 @@ class SeaCarver:
             except (OSError, ValueError) as e:      # (a damaged file: the npz, or a build, again)
                 log.debug("sea: %s: %s", raw, e)
         if p and os.path.exists(p):
+            got = self._load_shared(x, y, p, raw)
+            if got is not None:
+                return got, True, False
             # (a damaged file, empty or cut short after a crash: removed and built again, staging.read_npz)
             got = staging.read_npz(p, lambda f: (_npz_raster(f),), "sea cell")
             if got is not None:
@@ -667,6 +677,31 @@ class SeaCarver:
             if r is not None:
                 self._second_use(x, y, raw, r)
         return _in_blocks(r), complete, short
+
+    def _load_shared(self, x, y, p, raw):
+        """The raster of cell file p in memory the server's processes share (sharedmem.py), or None: not here, no water
+        in the cell, not to be had (the caller reads the file itself)."""
+        if not sharedmem.blocks():
+            return None
+
+        def make():
+            got = staging.read_npz(p, lambda f: (_npz_raster(f),), "sea cell")
+            r = got[0] if got is not None else None
+            if r is None or r[0].shape[0] != r[0].shape[1]:
+                return None
+            self._second_use(x, y, raw, r)
+            return _raw_bytes(r)
+        try:
+            got = sharedmem.take_any("sea|" + sharedmem.file_name(p), make)
+            if got is None:
+                return None
+            planes = _raw_planes(got[0])
+        except (OSError, ValueError) as e:
+            log.debug("sea: %s: %s", p, e)
+            return None
+        for a in planes:
+            a.keep = got[1]
+        return planes
 
     def _second_use(self, x, y, raw, r):
         """The uncompressed raster (memory-mapped, shared) written only once this process needs the cell a second time
