@@ -16,7 +16,8 @@ cells the lane sections read with their files' stamps (checked again at each rea
 
 Only a complete layer is kept: nothing it read failed (revisit.thread_faults unchanged), every neighbour cell was read,
 and it holds nothing this file cannot give back exactly (an unknown value type, an attribute on the layer this file
-does not know: not kept, made again as before). A read gives arrays of its own (copies, writable: as a decode's)."""
+does not know: not kept, made again as before). A read gives the arrays read only, in memory the server's processes share
+(sharedmem.py: the cell unpacked once for them all), or where that is not to be had copies of its own, writable."""
 import json
 import logging
 import os
@@ -27,6 +28,7 @@ import numpy as np
 
 import jobtrace
 import mapgeom
+import sharedmem
 
 log = logging.getLogger("earthd.roadlayercache")
 
@@ -129,14 +131,15 @@ def encode(f):
     return arrays, meta
 
 
-def decode(arrays, meta):
-    """The Features of encode's (arrays, meta): arrays of its own."""
+def decode(arrays, meta, copy=True):
+    """The Features of encode's (arrays, meta): arrays of its own (copy False: arrays as they are)."""
     import fast
     fast.require(664, "road_cache_items")
 
     def own(name):
         a = arrays.get(name)
-        return None if a is None else np.array(a)       # (a copy: writable, not the file's mapping)
+        # (a copy: writable, not the file's mapping. An empty one always: it would hold the whole shared cell)
+        return None if a is None else np.array(a) if copy or not a.size else a
     f = mapgeom.Features(meta["layer"], own("f.ids"), own("f.kind"), own("f.part_off"), own("f.ring_off"),
                          own("f.coord_off"), own("f.lonlat"), own("f.en"), own("f.own"), own("f.clipped"))
     for k in meta["attrs"]:
@@ -186,6 +189,38 @@ def _unblob(table, raw):
     return out
 
 
+_ALIGN = 16                 # each array's start in the shared copy (the file has them end to end)
+
+
+def _shared(d, first, head):
+    """The arrays {name: ndarray} of folder d's blob in memory the server's processes share (read only), or None: not
+    here, or not to be had. first: the marker's first line."""
+    if not sharedmem.blocks():
+        return None
+    table, at = [], 0
+    for n, descr, shape, off in head["arrays"]:
+        dt = np.lib.format.descr_to_dtype(descr if isinstance(descr, str) else [tuple(x) for x in descr])
+        size = (int(np.prod(shape)) if shape else 1) * dt.itemsize
+        table.append((n, descr, shape, at, off, size))
+        at += -(-size // _ALIGN) * _ALIGN
+    path = os.path.join(d, BLOB)
+
+    def make():
+        with open(path, "rb") as fh:
+            raw = _ef().zstd_unpack(fh.read(), int(head["size"]))
+        if len(raw) != int(head["size"]):
+            return None
+        out, src = np.zeros(at, np.uint8), np.frombuffer(raw, np.uint8)
+        for _n, _descr, _shape, to, off, size in table:
+            if off + size > len(raw):
+                return None                 # (damaged: the caller's own read says so)
+            out[to:to + size] = src[off:off + size]
+        return out
+    # (what the bytes are and where each array is: the key, the arrays' table, the file as it is now)
+    a = sharedmem.take("|".join(("roads", first, json.dumps(head["arrays"]), sharedmem.file_name(path))), at, make)
+    return None if a is None else _unblob([row[:4] for row in table], a)
+
+
 def load(d, want, stamp_of):
     """The Features kept in folder d under key want, or None. stamp_of(cell string) -> the stamp now of a neighbour
     cell's layer file (None: not there)."""
@@ -199,11 +234,15 @@ def load(d, want, stamp_of):
         for cell, stamp in head["meta"]["ctx"]:
             if stamp_of(cell) != stamp:
                 return None
-        with open(os.path.join(d, BLOB), "rb") as fh:
-            raw = _ef().zstd_unpack(fh.read(), int(head["size"]))
-        if len(raw) != int(head["size"]):
-            return None
-        f = decode(_unblob(head["arrays"], raw), head["meta"])
+        arrays = _shared(d, got, head)
+        if arrays is not None:
+            f = decode(arrays, head["meta"], copy=False)
+        else:
+            with open(os.path.join(d, BLOB), "rb") as fh:
+                raw = _ef().zstd_unpack(fh.read(), int(head["size"]))
+            if len(raw) != int(head["size"]):
+                return None
+            f = decode(_unblob(head["arrays"], raw), head["meta"])
         os.utime(os.path.join(d, "ok"))             # (read: the last to go, as the mirror's)
         if t0 is not None:
             jobtrace.ms_rlc(time.perf_counter() - t0, head["size"])
