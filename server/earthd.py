@@ -4715,8 +4715,11 @@ class Server:
                 if any(self._ring_meets(anchor, ring, cx - h, cy - h, cx + h, cy + h) for ring in rings)]
             if affected is None or affected:
                 self.pads_rebuild.add(key)
+                # (the photo has neither the frontages nor the walkways' loose ground, surface.fuel_pads: such a pad
+                # painted the same photo again, 2026-12-22)
                 if self.near_visual == "detail" and (affected is None or any(
-                        not sid.startswith(surfacemod.FRONTAGE_PAD_PREFIX) for sid in affected)):
+                        not str(sid).startswith((surfacemod.FRONTAGE_PAD_PREFIX, surfacemod.LOOSE_PADS))
+                        for sid in affected)):
                     self.base_stale.add(key)
                     info = self.hm.get(key)
                     made = info.get("baseMadeAt") if isinstance(info, dict) else None

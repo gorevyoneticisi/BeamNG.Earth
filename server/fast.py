@@ -499,6 +499,44 @@ def deck_capped(pts, z, la, box, test_box, flat, max_m, side_m, min_cross):
 
 
 def photo_jpeg(rgb, quality, full_chroma):
-    """RGB JPEG bytes for stored photos and previews."""
+    """RGB JPEG bytes for stored photos and previews. Pillow's libjpeg-turbo when it has it (its assembly: a 2048 px
+    photo 23 ms of CPU, the module's build without an assembler 165 ms, the same bytes; 2026-12-22), else the module's.
+    BNGE_PIL_JPEG=off: the module's."""
     require(563, "photo_jpeg")
-    return _ef.photo_jpeg(np.asarray(rgb, np.uint8), quality, full_chroma)
+    rgb = np.asarray(rgb, np.uint8)
+    if _pil_turbo() and rgb.ndim == 3 and rgb.shape[2] == 3 and 0 < min(rgb.shape[:2]) and max(rgb.shape[:2]) <= 65500 \
+            and 1 <= quality <= 100:
+        import io
+        from PIL import Image
+        out = io.BytesIO()
+        Image.fromarray(np.ascontiguousarray(rgb)).save(out, "JPEG", quality=int(quality),
+                                                        subsampling=0 if full_chroma else 2)
+        return out.getvalue()
+    return _ef.photo_jpeg(rgb, quality, full_chroma)
+
+
+def _pil_turbo():
+    """Whether Pillow writes the module's own JPEG bytes here: its libjpeg-turbo, a small picture alike both ways
+    (another library's tables or rounding: not used)."""
+    global _PIL_TURBO
+    if _PIL_TURBO is None:
+        _PIL_TURBO = False
+        if os.environ.get("BNGE_PIL_JPEG", "on") != "off":
+            try:
+                import io
+                from PIL import Image, features
+                if features.check_feature("libjpeg_turbo"):
+                    y, x = np.mgrid[0:61, 0:83]
+                    a = np.stack([x * 37 + y * 11, x * y, (x - 40) ** 2 + y * 3], 2).astype(np.uint8)
+                    same = True
+                    for q, full in ((92, True), (85, False)):
+                        out = io.BytesIO()
+                        Image.fromarray(a).save(out, "JPEG", quality=q, subsampling=0 if full else 2)
+                        same = same and out.getvalue() == bytes(_ef.photo_jpeg(a, q, full))
+                    _PIL_TURBO = same
+            except Exception:           # (no Pillow, or without a JPEG writer)
+                pass
+    return _PIL_TURBO
+
+
+_PIL_TURBO = None

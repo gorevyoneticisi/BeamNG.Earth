@@ -43,6 +43,7 @@ PARTS_KEPT = 16             # cell sets whose parts are kept (each holds its cel
 CORNER_GROUPS_KEPT = 64     # corner bound groups kept per cell set
 PARTS_PER_SET = 128         # parts kept per cell set (roads and islands per group, lots, fields)
 BOUNDS_ROUND_M = 512.0      # (roadcorners.BOUNDS_ROUND_M: one corner group per rounded bounds)
+GROUP_M = 1024.0            # ... and at least this wide: a run of small far squares shares its parts (group())
 
 _LOCK = threading.Lock()
 _SETS = OrderedDict()       # key -> _Set
@@ -326,8 +327,7 @@ class _Set:
 
     def corners(self, x0, y0, size, roads):
         """The corner pads round the square (surface.corner_pads), per rounded bounds group (roadcorners' own)."""
-        bounds = (x0 - 4.0, y0 - 4.0, x0 + size + 4.0, y0 + size + 4.0)
-        key = group(x0, y0, size)
+        key = bounds = group(x0, y0, size)
         with self.lock:
             got = self.corner_groups.get(key)
             if got is not None:
@@ -375,12 +375,14 @@ def _built(build, spec_too=False):
 
 def group(x0, y0, size):
     """The group of a photo square (x0, y0, size): its bounds and 4 m (surface.corner_pads') rounded out to
-    BOUNDS_ROUND_M, roadcorners' corner groups; the square lies inside it. The parts that depend on where the square is
-    are made per group (squares of a group share them)."""
+    BOUNDS_ROUND_M, roadcorners' corner groups, and GROUP_M from its south-west at least; the square lies inside it. The
+    parts that depend on where the square is are made per group (squares of a group share them; the far field's 128 m
+    squares across a 512 m line made four sizes of group: 174 groups for the 673 squares of a 3 km drive, now 68)."""
     import math
     r = BOUNDS_ROUND_M
     b = (x0 - 4.0, y0 - 4.0, x0 + size + 4.0, y0 + size + 4.0)
-    return (math.floor(b[0] / r) * r, math.floor(b[1] / r) * r, math.ceil(b[2] / r) * r, math.ceil(b[3] / r) * r)
+    w, s = math.floor(b[0] / r) * r, math.floor(b[1] / r) * r
+    return (w, s, max(w + GROUP_M, math.ceil(b[2] / r) * r), max(s + GROUP_M, math.ceil(b[3] / r) * r))
 
 
 def _load(k):
