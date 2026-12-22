@@ -281,6 +281,28 @@ def inside(ring, pts):
     return (cond & (px < xc)).sum(1) % 2 == 1
 
 
+def _meets(f, frame, x0, y0, x1, y1):
+    """[bool] per feature of f: do its coordinates' bounds in frame meet the box. All at once: a cell's features were
+    converted and tested one by one for each tile, most of them nowhere near it (7.7 s of 24 road tiles' 65)."""
+    at = np.asarray(f.coord_off)[np.asarray(f.ring_off)[np.asarray(f.part_off)]]
+    out = np.zeros(len(f), bool)
+    has = np.flatnonzero(at[1:] > at[:-1])
+    if len(has):
+        xy = f.xy_in(frame)[:at[-1]]
+        first = at[has]                     # (the features lie end to end: each runs to the next one's start)
+        lo, hi = np.minimum.reduceat(xy, first, axis=0), np.maximum.reduceat(xy, first, axis=0)
+        out[has] = ~((hi[:, 0] < x0) | (lo[:, 0] > x1) | (hi[:, 1] < y0) | (lo[:, 1] > y1))
+    return out.tolist()
+
+
+def _wanted(lists, frame, x0, y0, x1, y1):
+    """[(Features, [near the box], [to be looked at at all])] of the Features lists: a feature away from the box counts
+    only where another cell's copy of it is near (the first copy read is the one taken)."""
+    rows = [(f, _meets(f, frame, x0, y0, x1, y1)) for f in lists or () if f is not None and len(f)]
+    ids = {str(f.ids[i]) for f, m in rows for i, h in enumerate(m) if h}
+    return [(f, m, [i for i, h in enumerate(m) if h or str(f.ids[i]) in ids]) for f, m in rows]
+
+
 def read(frame, roads_list, land_list, infra_list, box, pad=PAD_M, country=None, bldg_list=None):
     """Data of the Features lists (roads, land_use, infrastructure layers of the cells round the tile) within box (x0, y0,
     x1, y1) of frame, pad m wider. A road feature several cells list is taken once (by id); a park or lawn polygon the cells'
@@ -303,13 +325,11 @@ def read(frame, roads_list, land_list, infra_list, box, pad=PAD_M, country=None,
     def near(xy):
         return not (xy[:, 0].max() < x0 or xy[:, 0].min() > x1 or xy[:, 1].max() < y0 or xy[:, 1].min() > y1)
 
-    for f in roads_list or ():
-        if f is None or not len(f):
-            continue
+    for f, met, look in _wanted(roads_list, frame, x0, y0, x1, y1):
         cls = f.attrs.get("class")
         if cls is None:
             continue
-        for i in range(len(f)):
+        for i in look:
             c = str(cls[i]).strip().lower()
             if f.kind[i] != mapgeom.LINE or (c not in WALK_CLASSES and c not in DRIVE_HALF_M):
                 continue
@@ -318,6 +338,8 @@ def read(frame, roads_list, land_list, infra_list, box, pad=PAD_M, country=None,
                 continue
             if c in DRIVE_HALF_M:
                 seen.add(key)
+                if not met[i]:
+                    continue
                 w = _width_of(f, i)
                 spans = _level_spans(f, i)
                 for xy, _ll in rings_of(f, i):
@@ -330,6 +352,8 @@ def read(frame, roads_list, land_list, infra_list, box, pad=PAD_M, country=None,
             if _elevated(f, i):
                 continue
             seen.add(key)
+            if not met[i]:
+                continue
             for k, (xy, ll) in enumerate(rings_of(f, i)):
                 if len(xy) < 2 or not near(xy):
                     continue
@@ -345,13 +369,13 @@ def read(frame, roads_list, land_list, infra_list, box, pad=PAD_M, country=None,
                 surf = _text(f, "osm_surface", i) or _rule(f, "surface", i)
                 lit = {"yes": True, "no": False}.get(_text(f, "osm_lit", i))
                 paths.append(Path(f"{f.ids[i]}.{k}", c, sub, xy, ll, surf, lit, _width_of(f, i), _text(f, "name", i)))
-    for f in land_list or ():
-        if f is None or not len(f):
-            continue
+    for f, met, look in _wanted(land_list, frame, x0, y0, x1, y1):
         cls = f.attrs.get("class")
         if cls is None:
             continue
-        for i in range(len(f)):
+        for i in look:
+            if not met[i]:
+                continue
             c = str(cls[i]).strip().lower()
             green = c in GREEN_CLASSES or c in SQUARE_CLASSES
             if (c not in PARK_CLASSES and not green) or f.kind[i] != mapgeom.POLYGON:
@@ -370,13 +394,11 @@ def read(frame, roads_list, land_list, infra_list, box, pad=PAD_M, country=None,
                     continue
                 park_total[(fid, c)] = park_total.get((fid, c), 0.0) + area
                 park_raw.append((fid, c, xy, _text(f, "name", i)))
-    for f in infra_list or ():
-        if f is None or not len(f):
-            continue
+    for f, _met, look in _wanted(infra_list, frame, x0, y0, x1, y1):
         cls = f.attrs.get("class")
         if cls is None:
             continue
-        for i in range(len(f)):
+        for i in look:
             c = str(cls[i]).strip().lower()
             if c not in ("street_lamp", "bench", "waste_basket", "fountain") or f.kind[i] != mapgeom.POINT:
                 continue
@@ -403,10 +425,8 @@ def _building_rings(frame, bldg_list, box):
     """The outer rings (k, 2) of the buildings of the Features lists within box (x0, y0, x1, y1)."""
     x0, y0, x1, y1 = box
     out, seen = [], set()
-    for f in bldg_list or ():
-        if f is None or not len(f):
-            continue
-        for i in range(len(f)):
+    for f, _met, look in _wanted(bldg_list, frame, x0, y0, x1, y1):
+        for i in look:
             fid = str(f.ids[i])
             if fid in seen:
                 continue

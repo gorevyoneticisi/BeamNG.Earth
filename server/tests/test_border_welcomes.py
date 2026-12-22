@@ -74,8 +74,30 @@ class BorderWelcomesTest(unittest.TestCase):
         wy=next(o for o in found if o['travelboard']['state']=='WY')
         self.assertGreater((wy['lon']-LON)*111320*np.cos(np.radians(LAT)),130.)
 
+    def test_crossing_possible_never_misses_a_real_border(self):
+        """Lines on and near the real state outlines: every one that goes from one state into another is let through,
+        and the middle of a state is not."""
+        rng=np.random.default_rng(5);edges=[]
+        for _,_,_,rings in signstates._polygons():
+            for r in rings:
+                r=np.asarray(r,float)[:,:2]
+                if len(r)>40:edges.append(r[rng.integers(0,len(r),4)])
+        edges=np.concatenate(edges);crossed=0
+        for p in edges[rng.permutation(len(edges))[:400]]:
+            a,b=p+rng.normal(0,.02,2),p+rng.normal(0,.02,2)
+            path=a+(b-a)*np.linspace(0,1,60)[:,None]
+            names={str(v) for v in signstates.states(path[:,1],path[:,0])}-{''}
+            if len(names)>1:
+                crossed+=1
+                self.assertTrue(boards.crossing_possible([dict(path=path[[0,20,59]])]),(p,names))
+        self.assertGreater(crossed,60)
+        miami=np.array([[-80.20,25.80],[-80.12,25.90]])
+        self.assertFalse(boards.crossing_possible([dict(path=miami)]))
+        self.assertFalse(boards.crossing_possible([]))
+
     def crossings(self,roads):
-        with mock.patch.object(signstates,'states',side_effect=states),mock.patch.object(boards,'boundary_near',return_value=True):
+        with mock.patch.object(signstates,'states',side_effect=states),mock.patch.object(boards,'boundary_near',return_value=True), \
+                mock.patch.object(boards,'crossing_possible',return_value=True):
             return boards.border_welcomes(roads)
 
     def test_unmapped_crossing_has_receiving_state_in_both_directions(self):
@@ -105,7 +127,8 @@ class BorderWelcomesTest(unittest.TestCase):
             self.assertEqual(boards.border_welcomes(rows()),[])
         link=rows()[0];link['spec']=signroads.Spec(8.,'motorway',True,1,True)
         self.assertEqual(self.crossings([link]),[])
-        with mock.patch.object(signstates,'states',side_effect=lambda lat,lon:np.where(np.asarray(lon)<LON,'','WY')),mock.patch.object(boards,'boundary_near',return_value=True):
+        with mock.patch.object(signstates,'states',side_effect=lambda lat,lon:np.where(np.asarray(lon)<LON,'','WY')),mock.patch.object(boards,'boundary_near',return_value=True), \
+                mock.patch.object(boards,'crossing_possible',return_value=True):
             self.assertEqual(boards.border_welcomes(rows()),[])
 
     def test_mapped_priority_follows_direction_and_road_not_other_crossings(self):

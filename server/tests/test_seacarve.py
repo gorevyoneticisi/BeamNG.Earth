@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 import numpy as np
@@ -255,6 +256,9 @@ class SeaCarveTest(unittest.TestCase):
         """Read back memory-mapped (the raw copy) and from a cell cached before the raw copies (converted): the
         same water as the build."""
         import glob
+        off = mock.patch.object(seacarve.sharedmem, "ON", False)    # (shared memory stands in for the raw copy: below)
+        off.start()
+        self.addCleanup(off.stop)
         lat = np.array([south(7.3), south(31), south(-20)])
         lon = np.array([LON0, LON0 + 0.001, LON0])
         first = seacarve.SeaCarver(BathyMapData(), self.tmp.name)

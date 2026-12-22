@@ -10,6 +10,7 @@
     "cy": {"type": "num"},
     "heightmap": {"type": "str"},
     "terrainTicket": {"type": "int", "optional": true, "doc": "ownership of this terrain delivery until the mod releases it"},
+    "flat": {"type": "bool", "optional": true, "doc": "the block casts no shadow anyone sees: drawn without its own"},
     "size": {"type": "int"},
     "squareSize": {"type": "num"},
     "zBase": {"type": "num"},
