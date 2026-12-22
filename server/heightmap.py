@@ -333,6 +333,31 @@ def height_at(qgrid, z_base, max_height, cx, cy, x, y, square=SQUARE):
     return fast._ef.block_height_at(np.asarray(qgrid), z_base, max_height, (cx, cy), (x, y), square)
 
 
+# A block that casts no shadow worth drawing (flat_ground): with the sun FLAT_SUN_DEG up, less than FLAT_SHARE of its
+# ground stands FLAT_SHADE_M or more over the sun line of the ground beside it.
+FLAT_SUN_DEG = 12.0
+FLAT_SHADE_M = 1.0
+FLAT_SHARE = 0.006          # (Miami Beach: 0.26-0.5 %, its canals and sea bed; an 8 m bank across a block: 2 %)
+
+
+def flat_ground(u, square=SQUARE):
+    """True when the block's own sun shadows would not be seen (the mod then leaves them out: every block move redraws
+    the sun's shadow map for them, 57 ms a move on a flat Miami drive, 2026-12-22). u: its heights, m."""
+    step = max(1, int(round(4.0 / square)))
+    a = np.asarray(u)[::step, ::step]
+    if min(a.shape) < 16 or not np.isfinite(a).all():
+        return False
+    rise = np.tan(np.radians(FLAT_SUN_DEG)) * step * square
+    shade = np.zeros(a.shape, bool)
+    for d in (1, 2, 4, 8, 16, 32):
+        if d >= min(a.shape):
+            break
+        lim = d * rise + FLAT_SHADE_M
+        shade[d:] |= np.abs(a[d:] - a[:-d]) > lim
+        shade[:, d:] |= np.abs(a[:, d:] - a[:, :-d]) > lim
+    return float(shade.mean()) < FLAT_SHARE
+
+
 @profile_step('Heightmap generation')
 def generate(frame, elev_fn, path, cx=0.0, cy=0.0, ground_at=(0.0, 0.0), q=Q_DEFAULT, size=SIZE, keep=None,
              chunks=None, post=None, disk=None):
@@ -357,4 +382,4 @@ def generate(frame, elev_fn, path, cx=0.0, cy=0.0, ground_at=(0.0, 0.0), q=Q_DEF
     gz = height_at(qgrid, z_base, max_height, cx, cy, *ground_at) if ground_at else None
     return {"heightmap": os.path.basename(path), "cx": cx, "cy": cy, "zBase": z_base, "maxHeight": max_height, "q": q,
             "groundZ": None if gz is None else round(gz, 3),
-            "minU": float(u.min()), "maxU": float(u.max())}
+            "minU": float(u.min()), "maxU": float(u.max()), "flat": flat_ground(u)}

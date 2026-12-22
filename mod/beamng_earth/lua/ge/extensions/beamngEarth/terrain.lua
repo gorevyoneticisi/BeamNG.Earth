@@ -351,7 +351,12 @@ end
 -- free camera 30 m up looking up a slope: the block 97 luma, the same ground as far tiles 72, the block with its
 -- shadows 76; ~/bnge-tests/texlayer).
 M.castShadows = true
-local function shadowsField() return (M.castShadows and renderOn() ~= false) and '1' or '0' end
+-- A flat block (the server's terrain message: flat, heightmap.flat_ground) casts no shadow anyone sees, but its moves
+-- redrew the sun's shadow map all the same: RenderShadows 57 ms a move on average, 44 moves of a flat Miami drive
+-- (2026-12-22). It is drawn without its own shadows; hills keep them.
+M.flat = false
+function M.setFlat(on) M.flat = on == true end      -- (core.lua, before the block is swapped in or imported)
+local function shadowsField() return (M.castShadows and not M.flat and renderOn() ~= false) and '1' or '0' end
 function M.setCastShadows(on)
   M.castShadows = on and true or false
   local tb = M.get()

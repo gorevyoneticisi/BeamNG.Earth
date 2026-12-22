@@ -115,6 +115,16 @@ class SharedWork(unittest.TestCase):
         with open(p, encoding="utf-8") as f:
             self.assertEqual(json.load(f)["bne_walk_patch"]["mapTo"], "bne_walk_patch")
 
+    def test_flat_ground(self):
+        import heightmap
+        _y, x = np.mgrid[0:1024, 0:1024].astype(np.float64)
+        flat = 2.0 + 0.5 * np.sin(x / 90)
+        self.assertTrue(heightmap.flat_ground(flat, 1.0))
+        self.assertTrue(heightmap.flat_ground(x * 0.1, 1.0))                    # (a long 10 % slope shades nothing)
+        bank = flat + np.clip((40 - np.abs(x - 500)) / 2, 0, 8)                 # (an 8 m embankment, 1 in 2 sides)
+        self.assertFalse(heightmap.flat_ground(bank, 1.0))
+        self.assertFalse(heightmap.flat_ground(60 * np.sin(x / 60), 1.0))
+
 
 if __name__ == "__main__":
     unittest.main()

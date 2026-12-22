@@ -420,6 +420,7 @@ local function loadBlock(tr, aid)
   end
   local ter = M.TER_SWAP and type(tr.ter) == 'string'
   M._rimLastGen = nil
+  terrain.setFlat(tr.flat)
   if ter and terrain.swap(tr.ter, sq, maxH, x, y, tr.zBase, layers, base, tonumber(tr.baseSize)) then
     M._rewetDrop(tr.ter)
     if not layers then groundcover.leaveLayers() end

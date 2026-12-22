@@ -12156,6 +12156,8 @@ class Connection:
         fast.require(578, "terrain message")
         out = fast._ef.terrain_message(self, key, info, heightmap.SQUARE,
                                        surfacemod.message_materials(info.get("layers")))
+        if info.get("flat"):
+            out["flat"] = True              # (heightmap.flat_ground: the mod draws the block without its own shadows)
         cover = self.far_cover(key, info)
         if cover:
             out["cover"] = cover

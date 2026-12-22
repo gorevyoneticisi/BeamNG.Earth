@@ -828,6 +828,15 @@ veh.vel = vec3(20, 0, 0)
 frames(2)
 local movesBefore, setOrig = calls.setClusterPosRelRot, calls.setOriginalTransform
 T.check(tb.fields.castShadows == '1', 'the block casts its shadows (the settings\' terrainShadows, default on: the far tiles cast theirs)')
+do
+  local terr = require('beamngEarth/terrain')
+  terr.setFlat(true)
+  terr.setCastShadows(true)
+  T.check(tb.fields.castShadows == '0', 'a flat block: drawn without its own shadows')
+  terr.setFlat(nil)
+  terr.setCastShadows(true)
+  T.check(tb.fields.castShadows == '1', 'the next block with hills: its shadows again')
+end
 T.check(require('beamngEarth/terrain').setCastShadows(false) == false and tb.fields.castShadows == '0', 'terrainShadows off: none')
 require('beamngEarth/terrain').setCastShadows(true)
 T.check(farfield.nearVisual() == 'terrain', 'terrain near visual')
