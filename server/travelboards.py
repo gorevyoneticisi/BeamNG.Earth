@@ -165,22 +165,44 @@ class AreaIndex:
 
 @lru_cache(maxsize=1)
 def _state_edges():
-    """The state outlines' edges as boxes: (polygon lower (p, 2), upper (p, 2), [(edge lows (m, 2), highs (m, 2))])."""
+    """The state outlines' edges as boxes: (polygon lower (p, 2), upper (p, 2), [(edge lows (m, 2), highs (m, 2))],
+    [(state, rings)])."""
     polygons=signstates._polygons()
     edges=[]
     for _,_,_,rings in polygons:
         a=np.vstack([r[:-1] for r in rings]);b=np.vstack([r[1:] for r in rings])
         edges.append((np.minimum(a,b),np.maximum(a,b)))
-    return polygons.lower,polygons.upper,edges
+    return polygons.lower,polygons.upper,edges,[(row[0],row[3]) for row in polygons]
 
 def boundary_near(path):
     """Does a state outline's edge come within the path's box?"""
     lo=path.min(0);hi=path.max(0)
-    lower,upper,edges=_state_edges()
+    lower,upper,edges,_=_state_edges()
     for n in np.flatnonzero(~((lower>hi).any(1)|(upper<lo).any(1))).tolist():
         el,eh=edges[n]
         if np.any(np.all(el<=hi,axis=1)&np.all(eh>=lo,axis=1)):return True
     return False
+
+def line_boxes(paths):
+    """(lower (n, 2), upper (n, 2)) of the lines' own boxes, all at once."""
+    if not paths:return np.empty((0,2)),np.empty((0,2))
+    first=np.cumsum([0]+[len(p) for p in paths[:-1]]);points=np.concatenate(paths)[:,:2]
+    return np.minimum.reduceat(points,first,axis=0),np.maximum.reduceat(points,first,axis=0)
+
+def crossing_possible(rows):
+    """Can a road of rows go from one state into another: does the box of all their lines hold ground of two states?
+    A state counts when an edge of its outline comes near the box or the box lies inside it (box: a little wider than
+    the lines, every point asked about on them lies in it). Middle of one state, or its coast: no."""
+    lines=[np.asarray(row['path'],float) for row in rows]
+    if not lines:return False
+    lo=np.min([p.min(0) for p in lines],axis=0)-1e-6;hi=np.max([p.max(0) for p in lines],axis=0)+1e-6
+    lower,upper,edges,outlines=_state_edges();found=set()
+    for n in np.flatnonzero(~((lower>hi).any(1)|(upper<lo).any(1))).tolist():
+        el,eh=edges[n]
+        # (no edge near the box: it is wholly inside the outline or wholly outside, its corner tells which)
+        if np.any(np.all(el<=hi,axis=1)&np.all(eh>=lo,axis=1)) or within(lo,[outlines[n][1]]):
+            found.add(outlines[n][0])
+    return len(found)>1
 
 def record(kind,row,path,distance,key,**extra):
     point,i,arc,scale=at(path,distance);axis=(path[i+1]-path[i])*scale
@@ -238,11 +260,12 @@ def candidates(rows,areas=(),welcomes=True):
 
     alo=np.array([a['lo'] for a,_ in indexed],np.float64).reshape(-1,2)
     ahi=np.array([a['hi'] for a,_ in indexed],np.float64).reshape(-1,2)
-    for row,path in entries:
-        if row['spec'].cls=='motorway':continue
-        lo,hi=path.min(0),path.max(0)
+    entries=[e for e in entries if e[0]['spec'].cls!='motorway']
+    lows,highs=line_boxes([path for _,path in entries])
+    for n in np.flatnonzero((~((highs[:,None]<alo).any(2)|(lows[:,None]>ahi).any(2))).any(1)).tolist() if entries else ():
+        row,path=entries[n]
+        lo,hi=lows[n],highs[n]
         near=np.flatnonzero(~((hi<alo).any(1)|(lo>ahi).any(1)))     # (the areas whose boxes meet the road's)
-        if not len(near):continue
         arc=at(path,0)[2]
         for area,index in (indexed[n] for n in near.tolist()):
             if row['spec'].cls not in ACCESS and not area.get('entrance'):continue
@@ -359,6 +382,7 @@ def border_welcomes(rows):
     Whole road geometry detects borders on bridges; only ground sections can
     receive the board. No OSM information node is required.
     """
+    if not crossing_possible(rows):return []
     edges=[];starts=defaultdict(list);seen=set();junctions=[]
     for row in rows:
         sp=row['spec']
@@ -621,7 +645,9 @@ class Source:
                 log.debug('Recreation exit tags unavailable for %s: %s',key,error)
         supported=WELCOME_ON and any(current(state) and np.all(lower<=high) and np.all(upper>=low)
                                      for state,lower,upper,_ in signstates._polygons())
-        if supported and boundary_near(np.array([low,high])):
+        # (a lone state's coast is a boundary too: no road crosses there into another state, crossing_possible)
+        if supported and boundary_near(np.array([low,high])) and (
+                self.mapped is not None or crossing_possible(borders.values())):
             import dirsigns
             routes={}
             for k in keys:
