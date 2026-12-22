@@ -204,3 +204,10 @@ drawn. None of these PRs says it was tested in the game.
 Not taken: #1809 and the PRs stacked on it (the Rust rewrite, unfinished); #1984, #1992, #2001, #2053, #2010, #1983,
 #2019, #2022, #2047, #2079, #2082, #2085, #2105 (they conflict in the plan and road-system format numbers); #1987,
 #1999 (Cargo.toml). The server kit's base image is upstream's 1.11.6-beta.
+
+## No road dug under the sea with Revamped roads (2026-12-22, earthfast 709)
+
+Under the Haulover bridge (Bal Harbour, 25.8988 N, 80.1246 W) two streets 0.7-1 m up were dug to -0.5 and -1.0 m for
+the deck's clearance and lay under the sea. Standard roads keep a dip UNDER_SEA_M over the sea (grading.py); the
+Revamped profile solve did not. native/roadsys prof.rs off_sea keeps the same rule and numbers (QP_FORMAT 12,
+BNE_ROADSYS 18). That block rebuilt with the player's switches: the two streets at +0.5 m, no inland ground under the sea.
