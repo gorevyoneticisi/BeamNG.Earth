@@ -12,11 +12,13 @@ Data folder layout (DATA, the HDD folder mounted at /data):
   uploads/              uploads in progress (outside mods/: BeamMP warns about anything there that is not a zip)
   webui/                settings.json, auth.json
   logs/server.log       the server's output (rotated at 5 MB)
+  panel/                the web UI an update brought, when newer than the image's (boot.py picks)
   bundle/               the installed BeamNG.Earth BeamMP bundle (plugin + client mod) and installed.json
 
 Updates: the bundle comes from the GitHub releases of UPDATE_REPO (an asset BeamNG.Earth-BeamMP-Server-<version>.zip),
 checked against the SHA-256 GitHub gives for it. Installing puts the plugin into the server folder (again at every
 container start, as that folder is part of the container) and the client mod into mods/, then restarts the server.
+The zip also carries this web UI (Panel/): a newer one (PANEL_VERSION) goes into panel/ and boot.py starts it.
 """
 
 import hashlib
@@ -36,7 +38,16 @@ import zipfile
 from collections import deque
 from urllib.parse import parse_qs, urlparse
 
+PANEL_VERSION = 2       # raise it with every change to app.py or static/: an update installs a panel only when newer
+NEEDS_IMAGE = 1         # the image kit (boot.py IMAGE_KIT) this panel needs: raise both when the image must be rebuilt
+RESTART = 75            # exit code: boot.py starts the panel again
+
 DATA = os.environ.get("BNGE_DATA", "/data")
+IMAGE_KIT = int(os.environ.get("BNGE_IMAGE_KIT", "0") or 0)     # (0: started without boot.py, it cannot be replaced)
+PANEL_DIR = os.path.join(DATA, "panel")
+HANDOVER = os.path.join(DATA, "webui", "handover.json")
+PANEL_MEMBER = re.compile(r"Panel/(app\.py|static/[a-z0-9_-]+\.(?:html|js|css|svg))")
+PANEL_FILE_MAX = 4 * 1024 * 1024
 ROOT = os.environ.get("BNGE_ROOT", "/beammp")
 WEB_PORT = int(os.environ.get("WEBUI_PORT", "8097"))
 GAME_PORT = int(os.environ.get("GAME_PORT", "30312"))
@@ -391,6 +402,56 @@ def install_client(path):
     return version
 
 
+def install_panel(path):
+    """The bundle's web UI into panel/ when it is newer than this one. Returns "installed", "same" (none, or not newer)
+    or "image" (it needs a newer image: nothing changed). ValueError when it is no working panel."""
+    with zipfile.ZipFile(path) as z:
+        members = [i for i in z.infolist() if PANEL_MEMBER.fullmatch(i.filename)]
+        names = {i.filename for i in members}
+        if "Panel/app.py" not in names:
+            return "same"
+        if any(i.file_size > PANEL_FILE_MAX for i in members):
+            raise ValueError("a file of the panel in the bundle is too large")
+        text = z.read("Panel/app.py").decode("utf-8")
+        got = [re.search(rf"^{k} = (\d+)\b", text, re.M) for k in ("PANEL_VERSION", "NEEDS_IMAGE")]
+        if not all(got) or "Panel/static/index.html" not in names:
+            raise ValueError("the panel in the bundle is not complete")
+        if int(got[0].group(1)) <= PANEL_VERSION:
+            return "same"
+        if int(got[1].group(1)) > IMAGE_KIT:
+            return "image"
+        compile(text, "Panel/app.py", "exec")       # (SyntaxError is a ValueError's sibling: caught by the caller)
+        new, old = PANEL_DIR + ".new", PANEL_DIR + ".old"
+        shutil.rmtree(new, ignore_errors=True)
+        for i in members:
+            out = os.path.join(new, *i.filename.split("/")[1:])
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            with open(out, "wb") as f:
+                f.write(z.read(i))
+    shutil.rmtree(old, ignore_errors=True)
+    if os.path.isdir(PANEL_DIR):
+        os.replace(PANEL_DIR, old)
+    os.replace(new, PANEL_DIR)
+    shutil.rmtree(old, ignore_errors=True)
+    return "installed"
+
+
+def bundle_needs_image(path):
+    with zipfile.ZipFile(path) as z:
+        m = re.search(r"^NEEDS_IMAGE = (\d+)\b", z.read("Panel/app.py").decode("utf-8"), re.M)
+    return int(m.group(1)) if m else 0
+
+
+def take_handover():
+    """What the panel before this one left (its logins, whether the game server is to run), read once; {} for none."""
+    got = read_json(HANDOVER, None)
+    try:
+        os.remove(HANDOVER)
+    except OSError:
+        pass
+    return got if isinstance(got, dict) and time.time() - got.get("at", 0) < 300 else {}
+
+
 def installed_bundle():
     info = read_json(INSTALLED_FILE, None)
     if isinstance(info, dict) and info.get("file") and os.path.isfile(os.path.join(BUNDLE_DIR, info["file"])):
@@ -425,6 +486,7 @@ class Updater:
         self.checked = 0.0
         self.error = None
         self.job = None
+        self.on_restart = None      # main's: ends this panel with RESTART
 
     def _get(self, url, accept="application/vnd.github+json"):
         import urllib.request
@@ -466,7 +528,9 @@ class Updater:
         latest = self.latest
         return {"repo": UPDATE_REPO, "installed": info, "current": current, "latest": latest,
                 "available": bool(latest and newer(latest["version"], current)), "error": self.error,
-                "checked": int(self.checked), "job": dict(self.job) if self.job else None, "ready": BUNDLE["ready"]}
+                "checked": int(self.checked), "job": dict(self.job) if self.job else None, "ready": BUNDLE["ready"],
+                "panel": PANEL_VERSION, "image_old": bool(info and info.get("image_old") and not IMAGE_KIT >=
+                                                          int(info.get("needs_image") or 0))}
 
     def busy(self):
         return bool(self.job and self.job.get("phase") not in ("done", "failed"))
@@ -515,10 +579,16 @@ class Updater:
                 SERVER.stop("update")
             version = install_client(final)
             install_plugin(final)
+            try:
+                panel = install_panel(final)
+            except (OSError, ValueError, SyntaxError, zipfile.BadZipFile) as e:
+                panel = "same"      # (the server's own update stands; this page stays as it is)
+                SERVER.note(f"the panel was not updated: {e}")
             old = installed_bundle()
             atomic_write(INSTALLED_FILE, json.dumps({
                 "version": version, "tag": rel.get("tag"), "file": rel["asset"], "sha256": h.hexdigest(),
-                "installed_at": int(time.time()), "page": rel.get("page")}, indent=2).encode("utf-8"))
+                "installed_at": int(time.time()), "page": rel.get("page"), "image_old": panel == "image",
+                "needs_image": bundle_needs_image(final) if panel == "image" else 0}, indent=2).encode("utf-8"))
             if old and old.get("file") != rel["asset"]:
                 try:
                     os.remove(os.path.join(BUNDLE_DIR, old["file"]))
@@ -526,9 +596,15 @@ class Updater:
                     pass
             BUNDLE.update(ready=True, how="bundle")
             SERVER.note(f"BeamNG.Earth {version} installed from {UPDATE_REPO} ({rel.get('tag')})")
-            job["phase"] = "done"
             s = load_settings()
-            if was_running or (start_after and s["autostart"] and s["auth_key"]):
+            start = bool(was_running or (start_after and s["autostart"] and s["auth_key"]))
+            if panel == "installed" and self.on_restart:
+                job["phase"] = "restarting the panel"
+                SERVER.note("the panel was updated too: it starts again")
+                self.on_restart(start)
+                return
+            job["phase"] = "done"
+            if start:
                 SERVER.start(s, "start after update")
         except Exception as e:      # (shown on the page; nothing installed is half changed: files are swapped last)
             job.update(phase="failed", error=str(e))
@@ -1140,6 +1216,20 @@ class HTTPServer(http.server.ThreadingHTTPServer):
 
 def main():
     httpd = HTTPServer(("0.0.0.0", WEB_PORT), Handler)
+    code = [0]
+
+    def restart(start):
+        with AUTH.lock:
+            sessions = dict(AUTH.sessions)
+        os.makedirs(WEBUI_DIR, exist_ok=True)
+        fd = os.open(HANDOVER, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump({"at": time.time(), "start": start, "sessions": sessions}, f)
+        code[0] = RESTART
+        httpd.shutdown()
+
+    if IMAGE_KIT:
+        UPDATER.on_restart = restart
     print(f"bnge-webui: http://0.0.0.0:{WEB_PORT}/ (game port {GAME_PORT}, data {DATA})", flush=True)
     if not data_ok():
         print(f"bnge-webui: {MARKER} is missing: the data folder is not the HDD folder (not mounted?). "
@@ -1148,6 +1238,9 @@ def main():
         for d in (MODS, UPLOADS, WEBUI_DIR, LOGS):
             os.makedirs(d, exist_ok=True)
         clean_uploads()
+        before = take_handover()
+        if isinstance(before.get("sessions"), dict):
+            AUTH.sessions = {str(k): float(v) for k, v in before["sessions"].items() if isinstance(v, (int, float))}
         try:
             os.rmdir(os.path.join(MODS, ".uploads"))     # (the first version kept uploads there)
         except OSError:
@@ -1164,9 +1257,9 @@ def main():
         else:
             SERVER.note(f"no BeamNG.Earth bundle yet: downloading the newest from {UPDATE_REPO}")
             UPDATER.install(start_after=True)
-        if s["autostart"] and done:
+        if before.get("start", s["autostart"]) and done:
             if s["auth_key"]:
-                SERVER.start(s, "autostart")
+                SERVER.start(s, "start after update" if before else "autostart")
             else:
                 SERVER.note("open this page, set a password and the BeamMP AuthKey in Settings, then press Start")
 
@@ -1182,7 +1275,7 @@ def main():
         httpd.serve_forever(poll_interval=0.5)
     finally:
         httpd.server_close()
-    return 0
+    return code[0]
 
 
 if __name__ == "__main__":

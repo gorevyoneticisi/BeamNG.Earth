@@ -377,10 +377,14 @@ async function uploadOne(file, label, fill) {
 // ------------------------------------------------------------------------------------------------------- updates
 
 let updatePoll = null;
+let panelVersion = null;
 
 async function loadUpdates(refresh) {
   let r;
   try { r = await api("/api/updates" + (refresh ? "?refresh=1" : "")); } catch (e) { setMsg($("#up-msg"), e.message, false); return; }
+  if (panelVersion !== null && r.panel !== panelVersion) { location.reload(); return; }    // (the panel was updated)
+  panelVersion = r.panel;
+  $("#up-image").classList.toggle("hidden", !r.image_old);
   $("#up-repo").textContent = r.repo;
   $("#up-current").textContent = r.current || "none";
   $("#up-installed").textContent = r.installed ? `(${r.installed.tag || ""}, installed ${new Date(r.installed.installed_at * 1000).toLocaleString()})` : "";

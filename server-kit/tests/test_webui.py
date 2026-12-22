@@ -296,7 +296,7 @@ class CrashTest(unittest.TestCase):
             shutil.rmtree(tmp, ignore_errors=True)
 
 
-def make_bundle(version, plugin):
+def make_bundle(version, plugin, panel=None):
     """A BeamNG.Earth BeamMP bundle as tools/package.py --beammp makes it (the parts the web UI reads)."""
     client = zip_bytes({"lua/ge/extensions/beamngEarth/release.lua": f"return {version!r}\n",
                         "levels/beamng_earth/info.json": "{}"})
@@ -305,7 +305,22 @@ def make_bundle(version, plugin):
         z.writestr("Resources/Client/beamng_earth.zip", client)
         z.writestr("Resources/Server/BeamNGEarth/main.lua", plugin)
         z.writestr("BeamNG.Earth-README.md", "readme")
+        for name, text in (panel or {}).items():
+            z.writestr(name, text)
     return b.getvalue()
+
+
+def make_panel(version, needs=1, head=""):
+    """This kit's web UI as a release's zip carries it, with another version (and head: code run first)."""
+    import re
+    out = {}
+    for rel in ("app.py", "static/index.html", "static/app.js", "static/style.css"):
+        with open(os.path.join(KIT, "webui", *rel.split("/")), encoding="utf-8") as f:
+            out["Panel/" + rel] = f.read()
+    t = re.sub(r"(?m)^PANEL_VERSION = \d+", f"PANEL_VERSION = {version}", out["Panel/app.py"])
+    t = re.sub(r"(?m)^NEEDS_IMAGE = \d+", f"NEEDS_IMAGE = {needs}", t)
+    out["Panel/app.py"] = t.replace("import hashlib\n", head + "import hashlib\n", 1)
+    return out
 
 
 class FakeGitHub:
@@ -339,9 +354,9 @@ class FakeGitHub:
         self.port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
-    def publish(self, version, plugin, digest=None):
+    def publish(self, version, plugin, digest=None, panel=None):
         import hashlib
-        data = make_bundle(version, plugin)
+        data = make_bundle(version, plugin, panel)
         name = f"BeamNG.Earth-BeamMP-Server-{version}.zip"
         self.files[name] = data
         self.releases.insert(0, {"tag_name": f"v{version}", "name": version, "draft": False, "prerelease": False,
@@ -436,6 +451,91 @@ class UpdateTest(unittest.TestCase):
         finally:
             p.terminate()
             p.wait(15)
+            gh.httpd.shutdown()
+            gh.httpd.server_close()
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
+class PanelUpdateTest(unittest.TestCase):
+    """The Updates button installs the release's web UI too (boot.py): the login stays, the server runs again; a panel
+    that ends at its start is given up for the image's own; one that needs a newer image is not used and says so."""
+
+    def test_panel(self):
+        gh = FakeGitHub()
+        gh.publish("1.0.0-beta.merged.1", "-- v1\n")
+        tmp = tempfile.mkdtemp(prefix="bnge-webui-panel-")
+        data, root, image = (os.path.join(tmp, n) for n in ("data", "beammp", "image"))
+        os.makedirs(data)
+        open(os.path.join(data, ".bnge-data"), "w").close()
+        os.makedirs(os.path.join(root, "Resources", "Server", "BeamNGEarth"))
+        shutil.copytree(os.path.join(KIT, "webui"), image)
+        port = free_port()
+        env = dict(os.environ, BNGE_DATA=data, BNGE_ROOT=root, BNGE_BUILTIN=os.path.join(tmp, "none.zip"),
+                   WEBUI_PORT=str(port), WEBUI_NO_PTY="1", UPDATE_REPO="o/r",
+                   UPDATE_API=f"http://127.0.0.1:{gh.port}", WEBUI_SERVER_CMD=json.dumps([sys.executable, "-u", FAKE]))
+        env.pop("BNGE_IMAGE_KIT", None)
+        p = subprocess.Popen([sys.executable, os.path.join(image, "boot.py")], env=env)
+        c = Client(f"http://127.0.0.1:{port}")
+
+        def until(want, what):
+            end, r = time.time() + 40, None
+            while time.time() < end:
+                try:
+                    st, r = c.call("/api/updates")
+                    if st == 200 and want(r):
+                        return r
+                except OSError as e:        # (the panel is restarting)
+                    r = e
+                time.sleep(0.2)
+            self.fail(f"{what}: {r}")
+
+        def running():
+            end = time.time() + 20
+            while time.time() < end:
+                if c.call("/api/status")[1].get("running"):
+                    return True
+                time.sleep(0.2)
+            return False
+
+        try:
+            end = time.time() + 20
+            while time.time() < end:
+                try:
+                    c.call("/api/session")
+                    break
+                except OSError:
+                    time.sleep(0.1)
+            self.assertEqual(c.call("/api/setup", {"password": "panel test pw"})[0], 200)
+            r = until(lambda r: r["current"] == "1.0.0-beta.merged.1" and r["job"]["phase"] == "done", "first install")
+            own = r["panel"]
+            c.call("/api/settings", {"auth_key": "abcd-1234-efgh"})
+            self.assertEqual(c.call("/api/start", {})[1]["result"], "started")
+
+            gh.publish("1.0.0-beta.merged.2", "-- v2\n", panel=make_panel(own + 1))
+            self.assertEqual(c.call("/api/updates/install", {})[0], 200)
+            r = until(lambda r: r["panel"] == own + 1, "the new panel, the login kept")
+            self.assertEqual(r["current"], "1.0.0-beta.merged.2")
+            self.assertTrue(running(), "the server was not started again")
+            self.assertFalse(os.path.exists(os.path.join(data, "webui", "handover.json")))
+
+            gh.publish("1.0.0-beta.merged.3", "-- v3\n", panel=make_panel(own + 2, head="raise SystemExit(3)\n"))
+            self.assertEqual(c.call("/api/updates/install", {})[0], 200)
+            r = until(lambda r: r["current"] == "1.0.0-beta.merged.3" and not r["job"], "back on the image's panel")
+            self.assertEqual(r["panel"], own)
+            self.assertTrue(running())
+
+            gh.publish("1.0.0-beta.merged.4", "-- v4\n", panel=make_panel(own + 3, needs=99))
+            self.assertEqual(c.call("/api/updates/install", {})[0], 200)
+            r = until(lambda r: r["job"] and r["job"]["phase"] == "done", "an update whose panel needs a newer image")
+            self.assertEqual((r["current"], r["panel"], r["image_old"]), ("1.0.0-beta.merged.4", own, True))
+            self.assertTrue(running())
+            c.call("/api/stop", {})
+        finally:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+            else:
+                p.terminate()
+            p.wait(20)
             gh.httpd.shutdown()
             gh.httpd.server_close()
             shutil.rmtree(tmp, ignore_errors=True)

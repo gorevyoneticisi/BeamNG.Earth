@@ -37,7 +37,10 @@ the container starts" is on).
 
 - A new BeamNG.Earth release: the page shows a banner; the Updates tab installs it (the server restarts, players are
   disconnected for a moment). Players update their app to the same version.
-- A change to this kit itself (the web UI, the Dockerfile):
+- The web UI itself is in the release's zip too (`Panel/`): the same button installs a newer one and the page reloads.
+  `webui/boot.py` starts it, and goes back to the image's own when a new one ends with an error at its start.
+- The container itself (the Dockerfile, `boot.py`, `entrypoint.sh`, a new BeamMP server program), rarely; the Updates
+  tab says so when a new panel needs it:
 
       cd /mnt/sdd2/beamng-earth-server/src && git pull && cd server-kit && docker compose up -d --build
 

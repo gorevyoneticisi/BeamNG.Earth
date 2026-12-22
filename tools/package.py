@@ -149,6 +149,9 @@ def beammp_zip(out_dir, ver):
         z.writestr("Resources/Client/beamng_earth.zip", mod.getvalue(), zipfile.ZIP_STORED)
         for rel in tree_files("beammp/Server"):
             z.write(os.path.join(ROOT, "beammp/Server", rel), f"Resources/Server/{rel}")
+        for rel in tree_files("server-kit/webui"):      # (the Docker kit's web UI, updated with the server: boot.py)
+            if rel == "app.py" or rel.startswith("static/"):
+                z.write(os.path.join(ROOT, "server-kit/webui", rel), f"Panel/{rel}")
         z.write(os.path.join(ROOT, "beammp/README.md"), "BeamNG.Earth-README.md")
         z.write(os.path.join(ROOT, "LICENSE"), "LICENSE-Earth.txt")
         z.write(os.path.join(ROOT, "CREDITS.md"), "CREDITS-Earth.md")
