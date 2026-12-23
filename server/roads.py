@@ -2955,6 +2955,8 @@ def _road_specs_kept(feats, urban_fn=None, widths=None, left_hand=False):
     import franceroads
     k = _street_spec_key(urban_fn, widths, left_hand)     # (franceroads / europewalks on: their own; off: as before)
     got = memo.get(k)
+    if got is None:
+        got = _short_specs(feats, k)
     if got is None:             # (the measured widths on the specs without them: those are asked for too, _bridge_reach)
         keep = True             # (specs made while a download failed are not remembered: asked again, PR #634)
         import germanroads
@@ -3004,6 +3006,40 @@ def _road_specs_kept(feats, urban_fn=None, widths=None, left_hand=False):
             got = memo.setdefault(k, got)
             if towns is not None and len(towns) == len(feats):
                 memo.setdefault(tk, towns)
+        else:
+            build = revisit.outer_build()
+            if build is not None:
+                short = feats.__dict__.setdefault("_road_specs_short", {})
+                while len(short) >= SHORT_SPECS_KEPT:
+                    try:
+                        short.pop(next(iter(short)), None)
+                    except (StopIteration, RuntimeError):       # (another thread's at the same time)
+                        break
+                short[(k, id(build))] = (build, revisit.thread_faults() - f0, revisit.thread_lidar_faults() - l0,
+                                         rd.until, got)
+    return got
+
+
+SHORT_SPECS_KEPT = 8    # a layer's specs made short of something, kept for the builds that made them
+
+
+def _short_specs(feats, k):
+    """The specs this thread's build made before while a download failed, their faults said again (that build is not
+    kept, as if they were made again); None: none, or another build's (it asks again, PR #634). A cell's plans ask for
+    their specs hundreds of times: each made them all again, seconds a time in Germany, and never ended (issue
+    #2146)."""
+    short = feats.__dict__.get("_road_specs_short")
+    if not short:
+        return None
+    import revisit
+    build = revisit.outer_build()
+    had = short.get((k, id(build))) if build is not None else None
+    if had is None or had[0] is not build:
+        return None
+    _, n, lidar, until, got = had
+    revisit.carry(n, lidar)
+    if until is not None:
+        revisit.expires(until)
     return got
 
 

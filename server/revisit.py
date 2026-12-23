@@ -434,6 +434,15 @@ def thread_lidar_faults():
     return getattr(_tl, "lidar", 0)
 
 
+def outer_build():
+    """The outermost build this thread is in (a memo's own scope is none), None: no build covers it. What a build read
+    short may be read again from memory within that same build, its faults handed on (carry), never by another one."""
+    for b in getattr(_tl, "stack", None) or ():
+        if not getattr(b, "local", False):
+            return b
+    return None
+
+
 def scope_short():
     """Has the innermost build scope open in this thread (the build being made now: roads' chain solve has one of its
     own) read anything short so far (a fault, the lidar rule's too, or a fault of the process's since it began: not
