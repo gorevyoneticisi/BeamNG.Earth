@@ -8,6 +8,7 @@ local lattice = require('beamngEarth/lattice')
 lattice.configure(512, 2.0)
 require('beamngEarth/follow').configure()
 local terrain = require('beamngEarth/terrain')
+terrain.ONE_REBIND = false     -- (the checks here count a call per layer; test_detail_mode has the one call's)
 terrain.REBIND_AFTER_SWAP = false   -- (the 1.5.5 path first; the rebind at the end)
 terrain.configure(512)
 local calls = S.calls

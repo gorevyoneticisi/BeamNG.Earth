@@ -677,10 +677,10 @@ end
 -- Detail mode: every layer's base colour = the aerial photo `path` (PNG, row 0 = north, `size` m over the
 -- block from its SW corner, converted to samples); nil = the level's flat base. Also gives the level's own material its look (once). The engine
 -- re-reads a material on updateMaterial (index = the block's material slot); ~6 ms for a 2048² PNG.
--- ONE_REBIND (fork experiment, default off): every layer's fields first, then one updateMaterial. Any slot's call takes
+-- ONE_REBIND (from DarkSwordsman's fork; false: a call per layer): every layer's fields first, then one updateMaterial. Any slot's call takes
 -- every layer's new fields (0.41.0, in game: the ground after one call and after ten looks the same), and each call
 -- costs ~7.5 ms on a 4-core PC, so a 10-layer city block's photo took ~76 ms in one frame instead of ~8.
-M.ONE_REBIND = false
+M.ONE_REBIND = true
 function M.setBase(path, size)
   require('beamngEarth/texdbg').log('setBase', path, size)
   local tb = M.get()

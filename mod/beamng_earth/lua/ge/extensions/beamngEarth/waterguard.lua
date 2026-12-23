@@ -1,10 +1,10 @@
 -- Finite water columns above covered tunnel vaults. Pure geometry; no engine or player state.
 -- A conservative approximation: surface water stays, deep water over the bore stops above its roof.
 local M = { MIN_SIZE = 16, MAX_BLOCKS = 256, CLEARANCE = 1 }
--- NEAR_ONLY (fork experiment, default off): each river and tile is tested against the bore segments near it, not all of
+-- NEAR_ONLY (from DarkSwordsman's fork; false: every segment): each river and tile is tested against the bore segments near it, not all of
 -- them. Same result (a segment left out can't touch the box), a fraction of the time: every river piece against every
 -- segment took ~30-60 ms in one frame on each tunnel change of a drive through downtown Chicago.
-M.NEAR_ONLY = false
+M.NEAR_ONLY = true
 local NEAR_MARGIN_M = 1     -- (far above any rounding of the boxes)
 
 -- Segment interval inside an expanded axis-aligned box (Liang-Barsky).

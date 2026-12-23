@@ -196,7 +196,7 @@ sea.release('land-car')
 for _ = 1, 10 do sea.update(1, player) end
 T.check(#water() > 0 and car.nudges == before, 'a stopped car above the water is not re-placed when the water is rebuilt')
 
--- NEAR_ONLY (fork experiment): exactly the same columns and rivers as testing every segment, on random and on whole-metre
+-- NEAR_ONLY: exactly the same columns and rivers as testing every segment, on random and on whole-metre
 -- layouts (boxes and bores that just touch), tilted tiles too
 do
   local seed = 12345
@@ -207,7 +207,8 @@ do
     for k in pairs(b) do if a[k] == nil then return false end end
     return true
   end
-  T.check(G.NEAR_ONLY == false, 'near only: off by default')
+  T.check(G.NEAR_ONLY == true, 'near only: on by default')
+  G.NEAR_ONLY = false
   local equal, changed, kept = true, 0, 0
   for case = 1, 60 do
     local whole = case % 2 == 0

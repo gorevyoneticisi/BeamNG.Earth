@@ -11,6 +11,8 @@ lattice.configure(512, 2.0)
 require('beamngEarth/follow').configure()
 local farfield = require('beamngEarth/farfield')
 local terrain = require('beamngEarth/terrain')
+T.check(terrain.ONE_REBIND == true, 'one rebind: on by default')
+terrain.ONE_REBIND = false     -- (the checks below count a call per layer; its own further down)
 
 local free = { clock = function() return 0 end }
 function free:try() return true end
@@ -122,10 +124,9 @@ T.check(terrain.base() == '/temp/beamngEarth/s/hm_1_0_0_base.png', 'terrain.base
 terrain.load('/temp/hm.png', 2, 64, -512, -512, 0, { masks = { 'a.png', 'b.png', 'c.png' }, materials = mats }, false)
 T.check(asphalt.fields.baseColorBaseTex == '/levels/beamng_earth/art/terrains/bngEarth_base_b.png'
   and asphalt.fields.baseColorBaseTexSize == '256', "false: back to the level's flat base")
--- ONE_REBIND (fork experiment, off by default): every layer's photo set first, then one updateMaterial for all of them
+-- ONE_REBIND (on by default; the checks above count a call per layer): every layer's photo set first, then one updateMaterial for all of them
 do
   local grass = scenetree.findObject('bngEarthGroundGrass')
-  T.check(terrain.ONE_REBIND == false, 'one rebind: off by default')
   terrain.ONE_REBIND = true
   local photo, before = '/temp/beamngEarth/s/one.png', #tb.updated
   local update, atCall = tb.updateMaterial, nil
