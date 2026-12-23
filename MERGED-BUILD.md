@@ -226,3 +226,25 @@ off: 955 CPU-s before, 705 after (one run each; runs differ by some percent).
   the same 44 squares. BNE_FAR_SHARED=off: as before.
 - A block's photo marked again by a gas station's pad waits until 10 s after its last render (BASE_AGAIN_S): the first
   block's was made 9 times while a new place loaded.
+
+## Less server work and memory (2026-12-23)
+
+Compared with the build of 2026-12-22 (2bd71bbe2c): elevation tiles, road layers and sea rasters are held once in memory
+shared by the processes, and searches in the road plan, islands, decks, rail and markings leave out what is out of reach.
+Results are meant to be the same; a five-tile Istanbul build and a Yokohama cell were compared and are identical.
+
+Simulated drives with the real server, no game running, 8 GB set, Revamped roads off, built results wiped before each
+run. CPU-s and peak private memory of all server processes. "Before" is the better of two runs, "after" the mean of two
+(the long drive: one run each). Runs of the same version differ a lot, by up to a factor of two.
+
+| Drive | CPU-s before | after | Peak GB before | after | Late road tiles before | after |
+|---|---|---|---|---|---|---|
+| Miami Beach 3 km | 703 | 572 | 9.1 | 7.0 | 0 of 13 | 0 of 13 |
+| Istanbul 2 km | 1045 | 969 | 12.5 | 9.7 | 4 of 12 | 0 of 12 |
+| Yokohama 2 km | 1228 | 1049 | 14.7 | 12.5 | 9 of 9 | 9 of 9 |
+| Berlin 2 km | 1465 | 722 | 13.9 | 9.2 | 13 of 13 | 13 of 13 |
+| Stelvio 2 km | 670 | 555 | 7.7 | 4.4 | 0 of 14 | 0 of 14 |
+| Miami 9.5 km | 1430 | 1233 | 9.8 | 9.5 | 0 of 38 | 0 of 38 |
+
+Not solved: central Yokohama and Berlin still get no road tile along the route in time on a first visit, and dense
+cities and the long drive go over the 8 GB set. Not yet tried in the game.

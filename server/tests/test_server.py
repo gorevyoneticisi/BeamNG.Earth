@@ -207,7 +207,9 @@ class ServerHarness(unittest.TestCase):
         return done, seen
 
     def check_terrain(self, t, cx, cy):
-        self.assertEqual(set(t), {"cx", "cy", "heightmap", "size", "squareSize", "zBase", "maxHeight", "q", "ter"})
+        # ("flat": only in a block of level ground)
+        self.assertEqual(set(t) - {"flat"},
+                         {"cx", "cy", "heightmap", "size", "squareSize", "zBase", "maxHeight", "q", "ter"})
         self.assertEqual((t["cx"], t["cy"]), (cx, cy))
         self.assertEqual((t["size"], t["squareSize"]), (self.block, heightmap.SQUARE))
         self.assertEqual(t["maxHeight"], t["q"] * 65536)
@@ -374,8 +376,8 @@ class ServerTest(ServerHarness):
         tr, seen = c.until(lambda m: m["type"] == "terrain_ready", timeout=60)
         far.apply(seen)
         self.assertFalse([m for m in seen if m["type"] in ("far_tile", "far_swap")])
-        self.assertEqual(set(tr), {"type", "requestId", "anchorId", "cx", "cy", "heightmap", "size",
-                                   "squareSize", "zBase", "maxHeight", "q", "ter"})
+        self.assertEqual(set(tr) - {"flat"}, {"type", "requestId", "anchorId", "cx", "cy", "heightmap", "size",
+                                              "squareSize", "zBase", "maxHeight", "q", "ter"})
         self.assertEqual((tr["requestId"], tr["anchorId"]), (5, aid))
         h2 = self.check_terrain({k: tr[k] for k in tr if k not in ("type", "requestId", "anchorId")}, 512.0, 0.0)
         # Same anchor frame and quantum: the overlap is bit-identical (§1.8). Block 2 sample
