@@ -208,7 +208,8 @@ class PlanCacheTest(unittest.TestCase):
         la, lo, _ = FRAME.enu_to_geodetic(np.array([0.0]), np.array([0.0]), 0.0)
         g.apply(la, lo, np.zeros(1))
         self.assertEqual(g.shared.stats["written"], 0)
-        locks = [n for _r, _d, fs in os.walk(self.dir) for n in fs if n.endswith(".lock")]
+        # (the stage folder's own ".lock" is a file that stays, stageshare.rs: no claim)
+        locks = [n for _r, _d, fs in os.walk(self.dir) for n in fs if n.endswith(".lock") and n != ".lock"]
         self.assertEqual(locks, [], "its lock released")
 
     def test_prune_old_runs(self):

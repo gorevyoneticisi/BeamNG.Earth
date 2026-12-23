@@ -706,7 +706,7 @@ class FirstCellsTest(unittest.TestCase):
         st = SimpleNamespace(anchor=lambda aid, lat, lon: (worker, None))
         ranks = []
         real = worker.shared.claim
-        worker.shared.claim = lambda k: (ranks.append(xproc._rank("demand")), real(k))[1]
+        worker.shared.claim = lambda k, **kw: (ranks.append(xproc._rank("demand")), real(k, **kw))[1]
         old, blockworker._s, pri = getattr(blockworker, "_s", None), st, xproc.PRIORITY
         xproc.PRIORITY = 3
         try:

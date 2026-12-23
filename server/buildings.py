@@ -4292,20 +4292,37 @@ def rail_lines(frame, road_layers, x0, y0, margin=50.0, size=256.0):
 
 class RailSegments:
     """The segments of rail_lines' lines in one table with their boxes, for on_rail_bed's many footprints."""
-    __slots__ = ("a", "b", "lo", "hi")
+    __slots__ = ("a", "b", "lo", "hi", "west", "wide", "long")
+    LONG_M = 60.0       # a segment longer east to west than this is looked at every time
 
     def __init__(self, rails_xy):
         xy = [np.asarray(ln, np.float64) for ln in rails_xy if len(ln) >= 2]
         self.a = np.concatenate([ln[:-1] for ln in xy]) if xy else np.zeros((0, 2))
         self.b = np.concatenate([ln[1:] for ln in xy]) if xy else np.zeros((0, 2))
-        self.lo, self.hi = np.minimum(self.a, self.b), np.maximum(self.a, self.b)
+        # (by their west ends: a footprint looks only at those that start between its own box and the widest one's
+        # width west of it, not at every segment of a rail city)
+        lo, hi = np.minimum(self.a, self.b), np.maximum(self.a, self.b)
+        wide = hi[:, 0] - lo[:, 0]
+        order = np.lexsort((lo[:, 0], ~(wide <= self.LONG_M)))
+        self.a, self.b, self.lo, self.hi = self.a[order], self.b[order], lo[order], hi[order]
+        self.long = int((wide <= self.LONG_M).sum())        # (the first of the long ones)
+        self.west = np.ascontiguousarray(self.lo[:self.long, 0])
+        self.wide = float(wide[wide <= self.LONG_M].max()) if self.long else 0.0
 
     def near(self, ring, reach):
         """[one line per segment (2, 2)...] as arrays (a, b): those whose box comes within reach of ring's box."""
         lo, hi = ring.min(0) - reach, ring.max(0) + reach
-        at = np.flatnonzero((self.hi[:, 0] >= lo[0]) & (self.lo[:, 0] <= hi[0]) & (self.hi[:, 1] >= lo[1])
-                            & (self.lo[:, 1] <= hi[1]))
-        return self.a[at], self.b[at]
+        i = int(np.searchsorted(self.west, lo[0] - self.wide - 1e-6, "left"))
+        j = int(np.searchsorted(self.west, hi[0], "right"))
+        rows = [slice(i, max(i, j))] + ([slice(self.long, None)] if self.long < len(self.a) else [])
+        got = []
+        for r in rows:
+            slo, shi = self.lo[r], self.hi[r]
+            at = np.flatnonzero((shi[:, 0] >= lo[0]) & (slo[:, 0] <= hi[0]) & (shi[:, 1] >= lo[1]) & (slo[:, 1] <= hi[1]))
+            got.append((self.a[r][at], self.b[r][at]))
+        if len(got) == 1:
+            return got[0]
+        return np.concatenate([g[0] for g in got]), np.concatenate([g[1] for g in got])
 
 
 def on_rail_bed(ring, rails_xy, step=1.0):

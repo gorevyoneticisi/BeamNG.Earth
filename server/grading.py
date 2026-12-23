@@ -8434,11 +8434,7 @@ class _Planner:
             return None
         import fast
         fast.require(0, "over_tunnel")
-        mask = np.zeros(len(e), bool)
-        ee, nn = np.ascontiguousarray(e, np.float64), np.ascontiguousarray(n, np.float64)
-        for xy, hw in zones:
-            fast._ef.over_tunnel(mask, ee, nn, np.ascontiguousarray(xy[:, :2], np.float64), float(hw), 0.0)
-        return mask if mask.any() else None
+        return _over_lines(e, n, zones, 0.0)
 
     def _over_tunnels(self, e, n, keys=None):
         """Which points lie over a covered tunnel (its half width + TUNNEL_KEEP_M), or None: the tunnels of the cells
@@ -8449,12 +8445,24 @@ class _Planner:
             return None
         import fast
         fast.require(0, "over_tunnel")      # (Rust: per segment near the points, without the GIL)
-        mask = np.zeros(len(e), bool)
-        ee, nn = np.ascontiguousarray(e, np.float64), np.ascontiguousarray(n, np.float64)
-        for xy, hw in zones:
-            fast._ef.over_tunnel(mask, ee, nn, np.ascontiguousarray(xy[:, :2], np.float64), float(hw),
-                                 float(TUNNEL_KEEP_IN_M))
-        return mask if mask.any() else None
+        return _over_lines(e, n, zones, float(TUNNEL_KEEP_IN_M))
+
+
+def _over_lines(e, n, zones, keep_in):
+    """(k,) bool: the points (e, n) over one of zones [(xy (k, 2+), half width)], from keep_in m inside its ends
+    (earthfast.over_tunnel), or None when none is."""
+    import fast
+    mask = np.zeros(len(e), bool)
+    ee, nn = np.ascontiguousarray(e, np.float64), np.ascontiguousarray(n, np.float64)
+    lines = [np.asarray(xy, np.float64)[:, :2] for xy, _hw in zones]
+    if hasattr(fast._ef, "over_tunnels"):       # (all of them on one reading of the points)
+        fast._ef.over_tunnels(mask, ee, nn, np.r_[0, np.cumsum([len(ln) for ln in lines])].astype(np.int64),
+                              np.ascontiguousarray(np.concatenate(lines)), np.array([hw for _xy, hw in zones], np.float64),
+                              keep_in)
+    else:
+        for ln, (_xy, hw) in zip(lines, zones):
+            fast._ef.over_tunnel(mask, ee, nn, np.ascontiguousarray(ln), float(hw), keep_in)
+    return mask if mask.any() else None
 
 
 def mapped_plan(p, fn):
@@ -8524,6 +8532,12 @@ class PlanStore:
         import geotiles
         lat = np.asarray(lat, np.float64).ravel()
         lon = np.asarray(lon, np.float64).ravel()
+        if len(lat) > 2:
+            # (a region's x follows from the longitude alone and its y from the latitude, each in order: the points are
+            # in one region when their furthest ones are; NaN: asked point by point)
+            rx, ry = geotiles.region_of(np.array([lat.min(), lat.max()]), np.array([lon.min(), lon.max()]))
+            if rx[0] == rx[1] and ry[0] == ry[1] and np.isfinite(lat.sum() + lon.sum()):
+                return [(self.planner((int(rx[0]), int(ry[0]))), None)]
         rx, ry = geotiles.region_of(lat, lon)
         rx, ry = np.atleast_1d(rx), np.atleast_1d(ry)
         if len(rx) and (rx == rx[0]).all() and (ry == ry[0]).all():
