@@ -574,8 +574,8 @@ class PlanCache:
             return bool(got)
         return os.path.exists(self._path(key) + ".short")
 
-    def claim(self, key):
-        """Before planning cell key: (state, False) when it is in the cache (or another process planned it while we
+    def claim(self, key, idle=None):
+        """idle(): called now and then while this waits for another process (grading._Planner._help). Before planning cell key: (state, False) when it is in the cache (or another process planned it while we
         waited); (None, True) when this process plans it (call release after store); (None, False) when it plans it
         without the lock (xproc.once)."""
         t0 = time.monotonic()
@@ -600,7 +600,13 @@ class PlanCache:
                 self.stats["waited"] += 1
             h = xproc._holder(self._path(key) + ".lock")
             holder.append(h[2] if h else None)
-        got, mine = xproc.once(self._path(key) + ".lock", lambda: self.load(key), WAIT_S, on_wait=waiting,
+
+        def ready():
+            got = self.load(key)
+            if got is None and idle is not None and holder:
+                idle()
+            return got
+        got, mine = xproc.once(self._path(key) + ".lock", ready, WAIT_S, on_wait=waiting,
                                live_s=LIVE_WAIT_S, live_note=f"cell {key}'s plans", trace="plan")
         if got is None:                     # (planned here: with the versions now, store's check)
             self._note_planning(key)
@@ -628,8 +634,68 @@ class PlanCache:
     # first block's four cells each made all four stages (13.5 CPU-s a cell where 6.5 were its own, Fells Point,
     # 2026-11-13). The files, the claims and the wait are earthfast's (stageshare.rs): this is the plans' form of them.
 
+    @staticmethod
+    def stages_shared():
+        """Do the run's processes share their road stages (STAGE_ON, and a module that has them)?"""
+        return _stage_ef() is not None
+
     def _stage_path(self, key):
         return os.path.join(self.dir, "stage", f"{int(key[0])}_{int(key[1])}_{int(key[2])}.stage")
+
+    def _want_path(self, key):
+        return os.path.join(self.dir, "stage", "want", f"{int(key[0])}_{int(key[1])}_{int(key[2])}")
+
+    def stage_want(self, keys):
+        """Say which cells' road stages this process is about to need, one after another (a tunnel network's portals
+        and crossings): a process of the run that only waits for a plan makes them meanwhile, the last ones first
+        (stage_wanted). A Yokohama cell's network made four neighbours' stages in one process, 40 s, while three road
+        tiles' processes waited for that cell (2026-12-23)."""
+        ef = _stage_ef()
+        if ef is None or self.fresh:
+            return
+        rank = xproc._rank("demand")
+        for n, key in enumerate(keys):
+            path = self._stage_path(key)
+            if os.path.exists(path) or ef.stage_busy(path):
+                continue
+            try:
+                want = self._want_path(key)
+                os.makedirs(os.path.dirname(want), exist_ok=True)
+                with open(want, "w", encoding="ascii") as f:
+                    f.write(f"{n} {int(rank[0])} {int(rank[1])}")
+            except OSError:         # (nobody helps)
+                return
+
+    def stage_wanted(self):
+        """The cell whose road stage another process waits its turn to make (stage_want) and nobody is making, or None.
+        Only for a process at least as urgent as the one that asked (it would not wait for a less urgent one)."""
+        ef = _stage_ef()
+        if ef is None or self.fresh:
+            return None
+        folder = os.path.join(self.dir, "stage", "want")
+        try:
+            names = os.listdir(folder)
+        except OSError:
+            return None
+        rank, best = xproc._rank("demand"), None
+        for name in sorted(names):
+            try:
+                key = tuple(int(v) for v in name.split("_"))
+                path = self._stage_path(key)
+                if os.path.exists(path):
+                    os.remove(os.path.join(folder, name))
+                    continue
+                if ef.stage_busy(path) or self.has(key):
+                    continue
+                with open(os.path.join(folder, name), encoding="ascii") as f:
+                    n, r, p = (int(v) for v in f.read().split())
+            except (OSError, ValueError, IndexError):   # (being written, or taken away by another process)
+                continue
+            if rank > (r, p):       # (a larger rank is a less urgent process: xproc.once)
+                continue
+            if best is None or n > best[0]:
+                best = (n, key)
+        return None if best is None else best[1]
 
     def stage_claim(self, key, wait_s=None, hold=True):
         """Before making cell key's road stage: ((plans, keeps, short), False) when a process of this run made it (now,

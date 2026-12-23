@@ -883,6 +883,7 @@ def airport_aware(elev):
         finally:
             _no_airports.on = was
     aware.tag = getattr(elev, "tag", getattr(elev, "__name__", ""))
+    aware.prepare = getattr(elev, "prepare", None)
     return aware
 
 

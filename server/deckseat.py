@@ -29,6 +29,7 @@ def tile_elev(frame, sample, zoom, g, ground):
         z = ground(frame, la, lo, sample(la, lo, zoom), g)
         return g.apply(la, lo, z, grading.ROAD_LIFT) if g is not None else z
     elev.tag = ("tile", int(zoom), id(g))
+    elev.prepare = getattr(g, "prepare_each", None)     # (the plans it reads at several point sets: roads._chains_ahead)
     return elev
 
 

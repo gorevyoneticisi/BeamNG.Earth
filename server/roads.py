@@ -5298,6 +5298,16 @@ def _tie_beside(lines, zs, specs, measured=None):
         return float(d[k]), float(zs[j][k] + t[k] * (zs[j][k + 1] - zs[j][k]))
 
     own = [z.copy() for z in zs]
+    # (each part's box: a point further from it than a slab's half width is further from its line; a chain of 800
+    # parts projected every end on every part)
+    lows = np.array([p.min(0) if len(p) else (np.inf, np.inf) for p in pts], np.float64).reshape(-1, 2)
+    highs = np.array([p.max(0) if len(p) else (-np.inf, -np.inf) for p in pts], np.float64).reshape(-1, 2)
+    halves = np.array([float(sp.width) / 2 + 1.0 for sp in specs], np.float64)
+
+    def near(p):
+        """The parts whose slab p can be on (project's distance at most half their width + 1), in their order."""
+        r = (halves + 1e-3)[:, None]
+        return np.flatnonzero(~((p < lows - r) | (p > highs + r)).any(1)).tolist()
 
     def fixed(i, e, j):
         """Whether end e of part i keeps its own height when i is held at part j's: an abutment (the road going on
@@ -5318,7 +5328,7 @@ def _tie_beside(lines, zs, specs, measured=None):
         for e in (0, -1):
             p = pts[i][e]
             best = None
-            for j in range(n):
+            for j in near(p):
                 if j == i or len(pts[j]) < 2:
                     continue
                 wj = float(specs[j].width)
@@ -8831,6 +8841,27 @@ def _covered_by_higher(xy, half, level, key, pool):
     return out
 
 
+def _points_at(places):
+    """at(xy) -> [(point index, place index)] of the points of xy within 1e-6 m (x and y each) of one of places (n, 2),
+    in the places' order (a later one's word stands over an earlier one's). Pure."""
+    places = np.asarray(places, np.float64).reshape(-1, 2)
+    order = np.argsort(places[:, 0], kind="stable")
+    px = places[order, 0]
+
+    def at(xy):
+        xy = np.asarray(xy, np.float64).reshape(-1, 2)
+        a = np.searchsorted(px, xy[:, 0] - 2e-6, "left")
+        b = np.searchsorted(px, xy[:, 0] + 2e-6, "right")
+        out = []
+        for i in np.flatnonzero(b > a).tolist():
+            for k in order[a[i]:b[i]].tolist():
+                if abs(xy[i, 0] - places[k, 0]) < 1e-6 and abs(xy[i, 1] - places[k, 1]) < 1e-6:
+                    out.append((i, k))
+        out.sort(key=lambda q: q[1])
+        return out
+    return at
+
+
 class _Capped(Exception):
     """BridgeProfiles._resolve: the chain needs more than CHAIN_CELLS cells (CANON_LOAD: solved in windows).
     certified (BNE_DECK_STRUCT=shadow's _closure): the budget of the chain's own settled parts was exceeded (the
@@ -8945,11 +8976,13 @@ class BridgeProfiles:
             return self._ground
         ks = np.asarray(keep, np.float64)
 
+        at = _points_at(ks[:, :2])
+
         def ground(xy):
             z = np.asarray(self._ground(xy), np.float64)
-            xy = np.asarray(xy, np.float64).reshape(-1, 2)
-            for px, py, zt in ks:
-                z = np.where((np.abs(xy[:, 0] - px) < 1e-6) & (np.abs(xy[:, 1] - py) < 1e-6), np.maximum(z, zt), z)
+            for i, k in at(xy):
+                z = z.copy()
+                z[i] = np.maximum(z[i], ks[k, 2])
             return z
         return ground
 
@@ -9454,11 +9487,15 @@ class BridgeProfiles:
             keys_ = np.array(list(over), np.float64)
             vals = np.array(list(over.values()), np.float64)
 
+            on_at = _points_at(keys_)
+
             def ground_on(xy):
                 z = np.asarray(base(xy), np.float64)
-                xy = np.asarray(xy, np.float64).reshape(-1, 2)
-                for (px, py), zt in zip(keys_, vals):
-                    z = np.where((np.abs(xy[:, 0] - px) < 1e-6) & (np.abs(xy[:, 1] - py) < 1e-6), zt, z)
+                hits = on_at(xy)
+                if hits:
+                    z = z.copy()
+                    for i, q in hits:
+                        z[i] = vals[q]
                 return z
             zs = solve(ground_on)
         deficits = _clearance_deficits(lines, zs, [r[:3] for r in required + rails], depth)
@@ -9741,6 +9778,8 @@ class BridgeProfiles:
         solved_only: only those solved already; part_ids: return (fid, j) rather than fid; retry=False: a part published
         short is taken as it is (its note: the reader is short too), never solved again for this reader (_retry_due)."""
         out, seen = [], set()
+        if not solved_only:
+            self._chains_ahead(todo)
         for key, feats, i in todo:
             ring = None
             if self.CANON_LOAD and feats is not None:
@@ -9771,6 +9810,49 @@ class BridgeProfiles:
                 seen.add(key)
                 out.append((key if part_ids else self._part_id(key), spec, xy, z, lon))
         return out
+
+    def _chains_ahead(self, todo):
+        """The road plans the chains of todo not solved yet read under their crossings, asked for together (elev.prepare,
+        grading.Grader.prepare_each): each chain's solve asks for its own, so a tile's second viaduct began its cells'
+        plans when the first one's were done (Yokohama, 2026-12-23: 75 s later)."""
+        prepare = getattr(self.elev, "prepare", None)
+        if prepare is None or len(todo) < 2:
+            return
+        import pools
+        seen, sets = set(), []
+        try:
+            for key, feats, i in todo:
+                if key in seen or feats is None or self._has(self._canon_key(key)):
+                    continue
+                ring = dict(_keyed(self.keys_of, self.parts_of, feats, i))[key[1]]
+                if self.CANON_LOAD and not self._held_in(key, ring):
+                    continue
+                pool, ground, loaded = {}, {}, set()
+                for p in (ring if self.CANON_LOAD else (ring[0], ring[-1])):
+                    ck = mapcells.cell_of(float(p[1]), float(p[0]))
+                    if str(ck) not in loaded:
+                        loaded.add(str(ck))
+                        self._load(ck, pool, ground)
+                if key not in pool:
+                    continue
+                try:
+                    comp = self._resolve(key, pool, ground, loaded)
+                except _Capped:         # (its window's, when it is solved)
+                    continue
+                seen.update(comp)
+                lines = [np.asarray(pool[k][1], np.float64)[:, :2] for k in comp]
+                gl = [g for k, v in ground.items() if k[1] == "g" for g in v]
+                pts = [c[2] for c in _crossings(lines, gl)]
+                if pts:
+                    pts = np.asarray(pts, np.float64)
+                    la, lo, _ = self.frame.enu_to_geodetic(pts[:, 0], pts[:, 1], 0.0)
+                    sets.append((la, lo))
+            if len(sets) > 1:
+                prepare(sets)
+        except pools.Abandoned:
+            raise
+        except Exception as ex:         # (each chain asks for its own)
+            log.debug("chains' plans ahead: %s: %s", type(ex).__name__, ex)
 
     def _canon_key(self, key):
         """The key a part's network published it under (TunnelProfiles: a copy merged into another copy's key)."""
@@ -10110,6 +10192,7 @@ class BridgeProfiles:
         pre = {k: self._precommit(k, shaped[k], ground, [decks[c] for c in comp if c != k and c in decks]
                                    + self._lower_decks(k, comp, pool))
                for k in keep}
+        self.__dict__.setdefault("_under_tl", threading.local()).memo = None        # (_under_near's: this chain's)
         beams = tpiers = None
         # (BNE_DECK_STRUCT=shadow, road revamp RS: the chain's structure groups as a JSON, from what this solve read
         # alone: its pool, its heights, the bridge outlines its structure reads (infra); nothing published changes.
@@ -10317,6 +10400,35 @@ class BridgeProfiles:
             out.append((xy, None, float(v[0].width) / 2 + roadmesh.PARAPET_W))
         return out
 
+    def _under_near(self, ground, hw, xy, width):
+        """[(line, its half width or None)] of the chain's ground roads and railways a pier under deck line xy (width m
+        wide) could stand in: those whose box comes within a pier's foot and its clearance of the line's (pier_sites
+        reads no other: every line of a long viaduct's cells, 55 000 of them, was gathered again for each of its 41
+        parts, 22 CPU-s of one Yokohama tile, 2026-12-23). The boxes once per chain."""
+        tl = self.__dict__.setdefault("_under_tl", threading.local())
+        memo = getattr(tl, "memo", None)
+        n = len(ground)
+        if memo is None or memo[0] is not ground or memo[1] != n or memo[2] is not hw:
+            rows = [(ln, hw.get(gk)) for gk, v in ground.items() if gk[1] in ("g", "r") for ln in v if len(ln)]
+            if rows:
+                pts = [np.asarray(ln, np.float64)[:, :2] for ln, _h in rows]
+                at = np.r_[0, np.cumsum([len(p) for p in pts])[:-1]].astype(np.int64)
+                pts = np.concatenate(pts)
+                room = np.array([PIER_ROAD_M if h is None else max(float(h) + PIER_SIDE_M, PIER_ROAD_M)
+                                 for _ln, h in rows])
+                box = (np.minimum.reduceat(pts, at, axis=0) - room[:, None],
+                       np.maximum.reduceat(pts, at, axis=0) + room[:, None])
+            else:
+                box = (np.zeros((0, 2)), np.zeros((0, 2)))
+            memo = tl.memo = (ground, n, hw, rows, box)
+        rows, (lo, hi) = memo[3], memo[4]
+        if not rows or not len(xy):
+            return []
+        foot = max(width / 2, 7.0) + 1.0        # (pier_foot's widest: a 14 m wall, a bent inside the deck)
+        a, b = xy[:, :2].min(0) - foot, xy[:, :2].max(0) + foot
+        far = (hi < a).any(1) | (lo > b).any(1)
+        return [rows[i] for i in np.flatnonzero(~far).tolist()]
+
     def _precommit(self, k, part, ground=None, decks=()):
         """Before part k (spec, xy, z, lon) is published, outside the lock: what its commit reads (its piers:
         pier_sites samples the ground under them; TunnelProfiles: nothing). Handed to _commit. decks: the
@@ -10325,7 +10437,7 @@ class BridgeProfiles:
         # (its ground roads and railways: the chain's ground also holds its cells' height limits, ("lim", cell), which
         # are no lines: pier_sites raised on them and the bridge lost every pier, the Bowker Overpass 2026-11-14)
         hw = self.__dict__.get("_ghw", {})
-        under = [(ln, hw.get(gk)) for gk, v in (ground or {}).items() if gk[1] in ("g", "r") for ln in v]
+        under = self._under_near(ground, hw, np.asarray(xy, np.float64), float(spec.width)) if ground else []
         try:
             return pier_sites(np.asarray(xy, np.float64), np.asarray(z, np.float64), spec.width, self._ground,
                               [ln for ln, _h in under], self._wet_at, self.__dict__.get("depth", {}).get(k),
@@ -11109,6 +11221,29 @@ class TunnelProfiles(BridgeProfiles):
                 got = self._pins[pid] = (float("nan"), float("nan"))
             return got
 
+    def _stages_ahead(self, comp, pool, ground):
+        """The road stages the network's solve reads (under its open ends and its crossings), said beforehand to the run's
+        other processes (want: grading._Planner._want_stages)."""
+        want = self.__dict__.get("want")
+        if want is None:
+            return
+        try:
+            nk = _EndJoin()
+            lines = [np.asarray(pool[k][1], np.float64)[:, :2] for k in comp]
+            ends = [(nk(p), p) for ln in lines if len(ln) >= 2 for p in (ln[0], ln[-1])]
+            deg = {}
+            for a, _p in ends:
+                deg[a] = deg.get(a, 0) + 1
+            pts = [p for a, p in ends if deg[a] == 1]
+            gl = [np.asarray(g, np.float64).reshape(-1, 2) for v in ground.values() for g in v]
+            pts += [c[2] for c in _crossings(lines, [g for g in gl if len(g) >= 2])]
+            if pts:
+                pts = np.asarray(pts, np.float64)
+                la, lo, _ = self.frame.enu_to_geodetic(pts[:, 0], pts[:, 1], 0.0)
+                want(np.asarray(la), np.asarray(lo))
+        except Exception as ex:         # (each made when it is read)
+            log.debug("road stages ahead: %s: %s", type(ex).__name__, ex)
+
     def _ends_ground(self, xy):
         if self.ends is None:
             return self._ground(xy)
@@ -11121,6 +11256,7 @@ class TunnelProfiles(BridgeProfiles):
         middle (a 20th percentile of the middle 60 %, less TUNNEL_SOIL_M; sized from the most, the ground came down
         into it and was cut away, a bare stone vault), a full tunnel's roadmesh.TUNNEL_H."""
         import roadmesh
+        self._stages_ahead(comp, pool, ground)
         self._mark_drowned(comp, pool)
         gfn = self._raw_ground if self.raw is not None else self._ground
         out = []

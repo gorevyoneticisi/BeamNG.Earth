@@ -143,7 +143,12 @@ SIDEWALK_MARGIN_M = 0.5     # m of flat ground beyond a sidewalk (roads.SIDEWALK
 LONG_PART_M = 3000.0        # a road part longer than this is planned per cell, only within CLIP_MARGIN_M of the cell
 CLIP_MARGIN_M = 400.0
 PLAN_THREADS = 4            # cells planned at once (_plan_missing)
-PLAN_SETS_MAX = 16          # cell sets whose merged plans are kept (Grader._plan_set; ~1 MB each in a town)
+HELP_LOOK_S = 0.25          # s between two looks for a road stage another process needs (_Planner._help)
+_HELPING = {"on": False, "at": 0.0}
+PLAN_THREADS_SHARED = 2     # ... where the run's processes share their road stages: the other cells are left to them
+PLAN_SETS_MAX = 48          # cell sets whose merged plans are kept, the last read ones (_Planner._plan_set; ~1 MB each in
+                            # a town). 16, the first made dropped first: one Yokohama tile's viaduct reads 39 sets in
+                            # turn and merged them 108 times, 15 of the tile's 90 CPU-s (2026-12-23)
 # BNE_ROADSHAPE=profile (road revamp v2 P3b): the graded ground's pinned second stage (_Planner._pin_field).
 # PROFILE_PINS(planner, lat0, lon0, lat1, lon1, pad_m) -> the joint profile's approach pins [(lat (n,), lon (n,),
 # dz (n,), height today (n,), half width, fade (n,), share (n,))] coming within pad_m of that box, sorted by content (blockworker
@@ -2649,7 +2654,10 @@ class _Planner:
                     deleg(key)
             except Exception as e:
                 log.debug("grading: cell %s's plans not made elsewhere: %s: %s", key, type(e).__name__, e)
-        shared, mine = (self.shared.claim(key) if self.shared is not None else (None, False))
+        shared, mine = (None, False)
+        if self.shared is not None:
+            help_ = getattr(self.shared, "stage_wanted", None) is not None
+            shared, mine = self.shared.claim(key, idle=self._help) if help_ else self.shared.claim(key)
         pt = None                   # (BNGE_JOBTRACE: this cell planned here, its "plan" record)
         try:
             import revisit
@@ -2778,6 +2786,60 @@ class _Planner:
         nt = [(f, p) for f, p in plans if TUNNEL_TAG not in f]
         same = len(nt) == len(base) and all(a[0] == b[0] and a[1] is b[1] for a, b in zip(nt, base))
         return plans, keeps, covers, opens, (None if same else list(base))
+
+    def _help(self):
+        """While a thread of this process waits for another's plans: a road stage some process of the run needs next
+        (plancache.stage_wanted) made here, in a thread of its own (the wait ends when the plans come, and what the
+        stage reads short is its own). One at a time, and none beside a stage this process makes for itself."""
+        now = time.monotonic()
+        with _STAGE_CROWD_LOCK:
+            if _HELPING["on"] or _STAGE_CROWD[0] > 0 or now - _HELPING["at"] < HELP_LOOK_S:
+                return
+            _HELPING.update(on=True, at=now)
+        started = False
+        try:
+            key = self.shared.stage_wanted()
+            if key is not None:
+                key = mapcells.CellKey(*key)
+                pl = self.store.planner_of_cell(key) if self.store is not None else self
+                threading.Thread(target=self._help_make, args=(pl, key), daemon=True, name="stage-help").start()
+                started = True
+        except Exception as e:      # (its own process makes it)
+            log.debug("grading: no road stage made for another process: %s: %s", type(e).__name__, e)
+        finally:
+            if not started:
+                with _STAGE_CROWD_LOCK:
+                    _HELPING["on"] = False
+
+    @staticmethod
+    def _help_make(pl, key):
+        import revisit
+        import xproc
+        xproc.set_thread_cancel(lambda: False)      # (another process's need, not this one's job's)
+        try:
+            with revisit.scope():
+                pl._road_stage(key)
+        except Exception as e:
+            log.debug("grading: road stage of %s for another process: %s: %s", key, type(e).__name__, e)
+        finally:
+            with _STAGE_CROWD_LOCK:
+                _HELPING["on"] = False
+
+    def _want_stages(self, lat, lon):
+        """The road stages of the cells whose roads grade the points (as apply with roads_only reads them), told to the
+        run's processes: a tunnel network about to be solved asks for them one after another (TunnelProfiles._solve)."""
+        want = getattr(self.shared, "stage_want", None)
+        if want is None:
+            return
+        keys = []
+        for la, lo in zip(lat, lon):
+            for k in self._keys(np.array([la]), np.array([lo]), PORTAL_REACH_M):
+                if k not in keys:
+                    keys.append(k)
+        with self.lock:
+            memo = self.__dict__.get("_road_stages", {})
+            keys = [k for k in keys if k not in memo and k not in self.cells]
+        want(keys)
 
     ROAD_STAGES_KEPT = 48       # cells' road stages kept until their cell is planned (_road_stage)
 
@@ -7386,6 +7448,7 @@ class _Planner:
 
         def setup(t):
             t.wet, t.water, t.raw, t.ends = wet, water, raw, ends
+            t.want = self._want_stages
             t.stage = ends          # (the road stage point by point: roads_ground_points, as the other stores)
         cs = roadsmod.ChainStore(roadsmod.TunnelProfiles,
                                  lambda k: md.cell(k, layers=("roads",), kind="demand").layers.get("roads"), ends, setup)
@@ -7697,20 +7760,44 @@ class _Planner:
         dem = getattr(self, "dem", None)
         urgent = dem is not None and getattr(dem, "is_urgent", lambda: False)()
 
-        def one(k):
-            if urgent:
-                with dem.urgent():
-                    return self._cell_plans(k)
-            return self._cell_plans(k)
+        # The cells no other process is planning first, then those that are (waited for). In the cells' own order, three
+        # road tiles' processes under one Yokohama viaduct had every thread waiting for the same four cells of its
+        # twelve for 70 s, the other eight begun by nobody (2026-12-23). Where the processes share their road stages
+        # each takes fewer at once: the rest are the other processes', on interpreter locks of their own.
+        busy = getattr(self.shared, "busy", None) if self.shared is not None else None
+        pick, left = threading.Lock(), list(missing)
+
+        def take():
+            with pick:
+                if not left:
+                    return None
+                i = 0
+                if busy is not None:
+                    try:
+                        i = next((j for j, k in enumerate(left) if not busy(k)), 0)
+                    except OSError:
+                        i = 0
+                return left.pop(i)
+
+        def one(_n):
+            while (k := take()) is not None:
+                if urgent:
+                    with dem.urgent():
+                        self._cell_plans(k)
+                else:
+                    self._cell_plans(k)
         n = min(len(missing), PLAN_THREADS)
+        crowd = n
+        if busy is not None and getattr(self.shared, "stages_shared", lambda: False)():
+            n, crowd = min(n, PLAN_THREADS_SHARED), 0       # (one of the two stages made at once is claimed)
         with _STAGE_CROWD_LOCK:         # (their road stages made side by side: none of them claimed, _road_stage)
-            _STAGE_CROWD[0] += n
+            _STAGE_CROWD[0] += crowd
         try:
             with ThreadPoolExecutor(n, thread_name_prefix="plans") as ex:
-                list(ex.map(one, missing))
+                list(ex.map(one, range(n)))
         finally:
             with _STAGE_CROWD_LOCK:
-                _STAGE_CROWD[0] -= n
+                _STAGE_CROWD[0] -= crowd
 
     def plans(self, lat, lon, roads_only=False):
         """The Plans touching the points' area (each road once); roads_only: not the tunnels' (TUNNEL_TAG)."""
@@ -7750,7 +7837,9 @@ class _Planner:
         mk = (tuple(sorted(str(k) for k in keys)), bool(roads_only))
         memo = self.__dict__.setdefault("_plan_sets", {})
         with self.lock:
-            hit = memo.get(mk)
+            hit = memo.pop(mk, None)
+            if hit is not None:
+                memo[mk] = hit          # (the last read, the last dropped)
         if hit is not None:
             self._short_read(keys)
             return hit
@@ -8605,6 +8694,21 @@ class Grader:
             pl._plan_missing(keys)      # (two or more at once; one is planned here)
             for k in keys:
                 pl._cell_plans(k)
+
+    def prepare_each(self, sets):
+        """The cells apply plans for each of the point sets [(lat, lon)], planned together (_plan_missing): exactly those
+        the sets ask for one after another (their own boxes, not one round them all)."""
+        by = {}
+        for lat, lon in sets:
+            lat = np.asarray(lat, np.float64).ravel()
+            lon = np.asarray(lon, np.float64).ravel()
+            for pl, idx in self.store.planners_of(lat, lon):
+                keys = by.setdefault(id(pl), (pl, []))[1]
+                for k in pl._keys(lat if idx is None else lat[idx], lon if idx is None else lon[idx]):
+                    if k not in keys:
+                        keys.append(k)
+        for pl, keys in by.values():
+            pl._plan_missing(keys)
 
     @profile_step('Road grading')
     def apply(self, lat, lon, base, lift=0.0, roads_only=False, planned_only=False, pinned=None):

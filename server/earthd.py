@@ -948,15 +948,20 @@ def sharing_machine():
     stages shared, 2026-11-13): there, and on machines between not measured yet, everything is as before."""
     if "on" in (os.environ.get("BNE_STAGE_SHARE"), os.environ.get("BNE_FIRST_FANOUT")):
         return True
-    # Off by default for now (2026-11-13): reviews found a shared stage can carry another process's fallback deck
-    # corrections into kept plans; on again once that fix (share-fix) is in. BNE_STAGE_SHARE=on turns it on.
-    return False
+    if "off" in (os.environ.get("BNE_STAGE_SHARE"), os.environ.get("BNE_FIRST_FANOUT")):
+        return False
+    # (Off from 2026-11-13: a shared stage could carry another process's fallback deck corrections into kept plans. Such a
+    # stage is short now, and one made under other corrected decks keeps no plans (grading._road_stage, _plan_cell;
+    # test_plancache's test_fault_in_the_deck_patches_makes_the_stage_short). On again 2026-12-23: a drive through
+    # Yokohama made 38 road stages of 26 cells, and no road tile came in its two minutes.)
+    import budget
+    return (os.cpu_count() or 1) >= PREFETCH_PROCS_CPUS and not budget.small()
 
 
 def _first_fanout_closed(anchor, gate, cpus=None, lanes=None):
     """(Server.plan_first) 0, its cells left to the block's process, and one line saying which gate kept them: switch_off
     (BNE_FIRST_FANOUT=off), no_grading, no_run (no run plan cache), no_lanes (no other worker process), few_cpus
-    (server_threads under FIRST_FANOUT_CPUS), sharing_off (sharing_machine false: the default since 2026-11-13).
+    (server_threads under FIRST_FANOUT_CPUS), sharing_off (sharing_machine false: a small machine).
     A log line only (tq420 S0): nothing about the gate changes."""
     log.info("anchor %s: first block's cells not handed out: gate %s (cpus %s, lanes %s)", getattr(anchor, "id", "?"),
              gate, "?" if cpus is None else cpus, "?" if lanes is None else lanes)
