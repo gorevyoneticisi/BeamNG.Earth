@@ -304,5 +304,25 @@ class PackTest(unittest.TestCase):
             self.assertEqual(st.stats["promoted"], 0)
 
 
+class BudgetTest(unittest.TestCase):
+    """revisit.configure: the cache's size goes by the player's cache cap."""
+
+    def test_budget(self):
+        import revisit
+        self.assertEqual([revisit.budget_mb(c) for c in (None, 0, 3e9, 8e9, 20e9, 1e12)],
+                         [2000.0, 2000.0, 2000.0, 2000.0, 5000.0, 10000.0])
+
+    def test_configure(self):
+        import revisit
+        for env, want in (({}, 5000.0), ({"BNE_REVISIT_MB": "700"}, 700.0)):
+            with mock.patch.object(revisit, "MAX_MB", 1.0), mock.patch.object(rp, "CAP_BYTES", 1.0), \
+                    mock.patch.dict(os.environ, env):
+                if not env:
+                    os.environ.pop("BNE_REVISIT_MB", None)
+                revisit.configure(20e9)
+                self.assertEqual((revisit.MAX_MB, rp.CAP_BYTES, float(os.environ["BNE_REVISIT_MB"])),
+                                 (want, want * 1e6, want))
+
+
 if __name__ == "__main__":
     unittest.main()

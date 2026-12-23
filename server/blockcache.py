@@ -165,6 +165,7 @@ _ENV_IGNORED = frozenset({
     "BNGE_LIVE_LATE", "BNGE_LATE_PROCS", "BNGE_ROAD_SLOTS",
     "BNGE_ROADSURF_T0",     # (the run's start for the road surface verdicts: their digests are in the keys)
     "BNGE_SHAREDMEM", "BNGE_PIL_JPEG", "BNGE_TIGHT_PROCS",  # (where bytes are held, who writes the same ones, how many)
+    "BNGE_WARM_RING",       # (which plans are made ahead, never what they hold)
     "BNGE_XY_MEMO_MB", "BNGE_PLANSET_HOT_MB",               # (how much of what can be made again is kept in memory)
     "BNGE_SOURCE_ID",       # (revisit.SOURCE_ENV: the code id's own text, handed to the workers)
     "BNGE_SIM_BUMP",        # (revisit.SIM_BUMP: in the code id, and an older generation's blocks must still be found)

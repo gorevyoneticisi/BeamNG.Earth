@@ -1456,6 +1456,34 @@ class WarmFirstTest(unittest.TestCase):
         self.assertNotEqual(got["lane"], got["none"])
         self.assertIn(tuple(got["none"][-1]), [tuple(k) for k in got["lane"][:len(got["lane"]) - 1]])
 
+    def test_warm_roads_without_the_ring(self):
+        """ring False (a tile or block is waited for): the path's cells and the bridge lane's, in the full list's order."""
+        import earthd
+        anchor = types.SimpleNamespace(id=1, lat=FRAME.lat0, lon=FRAME.lon0, frame=FRAME)
+
+        def ask(**kw):
+            q = queue.Queue()
+            fake = types.SimpleNamespace(grader_for=lambda a: object(), layout=types.SimpleNamespace(block=64),
+                                         block_pools=[(object(), q)], road_pool=object())
+            earthd.Server.warm_roads(fake, anchor, 0.0, 0.0, 0.0, 30.0, tree=None, **kw)
+            return q.get_nowait()[3]
+        full, path = ask(), ask(ring=False)
+        self.assertLess(len(path), len(full))
+        self.assertEqual(path, full[:len(path)])
+        far = tuple(full[-1])
+        self.assertNotIn(far, [tuple(k) for k in path])
+        lane = ask(first=[far], ring=False)
+        self.assertEqual(sorted(lane), sorted(path + [full[-1]]))
+        self.assertEqual(lane, [k for k in ask(first=[far]) if k in lane])
+
+    def test_plans_waited(self):
+        import earthd
+        P = lambda n: types.SimpleNamespace(inflight=n)
+        for road, asked, ahead, want in ((0, 0, 0, False), (1, 0, 0, True), (0, 1, 0, True), (0, 0, 1, False)):
+            s = types.SimpleNamespace(road_pool=P(road), block_pools=[(P(asked), None), (P(ahead), None)])
+            with mock.patch.object(earthd.poolsmod, "busy", lambda ps: any(p.inflight for p in ps)):
+                self.assertEqual(earthd.Server.plans_waited(s), want)
+
 
 if __name__ == "__main__":
     unittest.main()

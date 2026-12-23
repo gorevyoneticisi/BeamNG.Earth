@@ -911,6 +911,9 @@ WARM_STEPS_S = (0.0, 10.0, 20.0, 30.0)   # s ahead on the player's straight path
 # next cell along its way came among the WARM_AROUND ones in the grid's order (2026-11-13)
 WARM_STEPS_MIN_M = (0.0, 400.0, 800.0, 1200.0)
 WARM_AROUND = 2000.0        # m: and every cell this close to the player (any heading), nearest first, behind later
+# ... the latter only while no road tile and no asked-for block is being made (Server.plans_waited): a cell 1.8 km off the
+# route took 24 CPU-s of a Yokohama drive whose road tiles were late (2026-12-23). BNGE_WARM_RING=always: as before
+WARM_RING_ALWAYS = os.environ.get("BNGE_WARM_RING", "") == "always"
 WARM_BEHIND_K = 2.0         # a cell behind the car counts this many times as far (warm_roads)
 PREFETCH_START = 200.0      # m (Chebyshev) from the block centre before prefetching
 # A fast player (FAST_BASE_V) gets the chain of its next PREFETCH_CHAIN blocks prefetched, PREFETCH_PARALLEL at once: at
@@ -4912,12 +4915,20 @@ class Server:
                  "lanes %d)", anchor.id, n, len(keys), sent, cpus, len(lanes))
         return n
 
-    def warm_roads(self, anchor, x, y, vx, vy, tree=None, first=None):
+    def plans_waited(self):
+        """The player waits for something made on road plans: a road tile or an asked-for block is in flight. The cells
+        off the path are not planned ahead meanwhile (warm_roads' ring)."""
+        if WARM_RING_ALWAYS:
+            return False
+        return poolsmod.busy([self.road_pool] + [bp for bp, _ in self.block_pools[:LANE_REQUEST + 1]])
+
+    def warm_roads(self, anchor, x, y, vx, vy, tree=None, first=None, ring=True):
         """Queue the road plans of the cells the physics block will cover along the player's straight path
         (WARM_STEPS_S; the block's half width + the grading pad), then those within WARM_AROUND. tree: the car's
         time-to-reach tree (reach.Tree): along its most probable path instead. first: map cells (z, x, y) of the
         bridge-ahead lane's tiles (Connection.bridge_lane): those of them already listed move up to just after the car's
-        own (the first point's) cells; none is added (only the order of the same plans changes)."""
+        own (the first point's) cells; none is added (only the order of the same plans changes). ring False: the cells
+        listed only for WARM_AROUND and not in first are left out of the plans (plans_waited; the next pose asks again)."""
         g = self.grader_for(anchor)
         if g is None:
             return
@@ -4941,6 +4952,9 @@ class Server:
                     keys.append(k)
             if n_own is None:
                 n_own = len(keys)
+            if r != WARM_AROUND:
+                n_path = len(keys)
+        path = set(keys[:n_path])
         if first and n_own is not None:
             keys = warm_first(keys, n_own, first)
         import roadz        # (their lidar read ahead, nearest the player first: no plan waits for it, roadz.prefetch)
@@ -4950,6 +4964,9 @@ class Server:
                 prov.prefetch([k for k in keys if prov.lidar_wanted(k)], Server.late_focus(self, anchor, x, y))
             except Exception as e:      # (only the head start is lost)
                 log.debug("lidar prefetch: %s: %s", type(e).__name__, e)
+        if not ring:
+            path.update(tuple(int(v) for v in c) for c in first or ())
+            keys = [k for k in keys if tuple(k) in path]
         # (the prefetch lane's process plans them; the requested blocks' process, while it builds a block, only reads
         # the planned ones into its memory, WARM_SPLIT: its own warm thread planned every cell round the player beside a first visit's
         # graded block, under one interpreter lock: 21 cells' plans, ~30 CPU-s, in the process whose block and whose
@@ -13126,7 +13143,8 @@ class Connection:
         self.send_ready_set()
         first = self.bridge_lane(aid, tree)
         if aid == self.active and self.following:
-            self.s.warm_roads(self.s.anchors[aid], *self.focus, *self.vel, tree=tree, first=first)
+            self.s.warm_roads(self.s.anchors[aid], *self.focus, *self.vel, tree=tree, first=first,
+                              ring=not self.s.plans_waited())
             self.s.warm_imagery(self.s.anchors[aid], *self.focus, *self.vel, tree=tree)
             self.s.map_ahead(self.s.anchors[aid], *self.focus, *self.vel, self.track.turn())   # (PR #1516)
             self.s.download_ahead(self.s.anchors[aid], *self.focus, *self.vel, tree=tree)
@@ -14596,6 +14614,7 @@ async def main_async(args, restart=None):
     disk = cachemod.Cache(args.cache_dir, args.cache_cap)
     blockcachemod.configure(disk.cap)       # (the block cache's share of the cap, for the workers too: before they start)
     blockcachemod.warm()
+    revisitmod.configure(disk.cap)          # (... and the revisit cache's)
     # (this run's generation in the revisit cache's list: a later version shows this one's places while it builds its own)
     threading.Thread(target=revisitmod.register, args=(args.cache_dir,), daemon=True, name="revisit-generation").start()
     threading.Thread(target=prune_own_caches, args=(args.cache_dir, time.time()), daemon=True,
