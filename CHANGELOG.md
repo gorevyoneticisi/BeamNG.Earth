@@ -22,6 +22,11 @@ What changed in each release of BeamNG.Earth, newest first.
 - Street lamps, level crossing signs and gates should no longer stand in the road: any that ended up inside the road as it is drawn is moved beside it, or left out where there is no room (GitHub #1428, #1300, #1655, #667). Guard rail pieces that crossed or ran inside the lanes are left out too. Checked on generated tiles, not yet seen in a game.
 - Mapped paved driveways no longer get road-lane wear or dirt-edge overlays that can extend onto the street.
 
+## Unreleased
+
+### Fixed
+- In the United States, traffic should now stop at many stop signs it used to drive past. A crosswalk, sidewalk, path or driveway just before the junction was taken for another junction, so cars got no stop there. Signs on short links in the middle of divided roads are still ignored.
+
 ## 1.11.6 beta (2026-12-21)
 
 **TLDR: which file do I need?**
