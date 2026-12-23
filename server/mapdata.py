@@ -1043,6 +1043,7 @@ class MapData:
                             joinwit.end(wc, ok and rd.inputs_complete and _lane_context_whole(other))
                             wc = None
                         if ok and rd.inputs_complete and _lane_context_whole(other):
+                            mapgeom.share_nones(other.attrs)
                             with self._lock:
                                 kept[ck] = other
                                 while len(kept) > LANE_CONTEXT_CELLS:
