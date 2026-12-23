@@ -336,7 +336,8 @@ and three visual LODs. Oak, maple, birch and beech have separate bark materials;
   `BNGE_L0_ROADS=0` (no flat roads in the first version), `BNGE_L0_REFRESH=0` (no rebuild when the map data
   arrives) and `BNGE_L0_GROUND=0` (wait for the photo as before) turn the parts off.
 - Places you've been load much faster the next time: what was built around you (roads, buildings, the levelled
-  ground, the distant land) is kept on disk, up to 2 GB (the oldest go first; the environment variable
+  ground, the distant land) is kept on disk, up to a quarter of the download cache
+  limit (2 to 10 GB; the oldest go first; the environment variable
   `BNE_REVISIT_MB` sets the size, `BNE_REVISIT=off` turns it off). It is kept across app updates unless the
   update changes how that part of the world is built.
 - Experimental, off by default (Settings > Experimental > Show the older world while rebuilding, or `BNE_STALE_REVISIT=on`): after an app update, a place you've been to is
