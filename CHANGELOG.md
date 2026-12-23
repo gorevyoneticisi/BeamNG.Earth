@@ -12,6 +12,8 @@ What changed in each release of BeamNG.Earth, newest first.
   dipping into it (#1761, Interstate 71 in Columbus). Not seen in a game yet.
 - Bridges: a map tile with bridge piers should now come out the same whatever was built before it. The piers and truss beams were drawn in the order their bridges happened to be worked out, so the same tile could be saved as slightly different files. Not seen in a game yet.
 ### Changed
+- Places you visited before should more often load from disk instead of being built again: the store of finished map pieces
+  now takes up to a quarter of the download cache limit (between 2 and 10 GB, 5 GB with a 20 GB limit) instead of always 2 GB.
 - Revamped roads: places with many bridges close together should build faster the first time you visit them (two map tiles at
   Cincinnati's riverfront took about a quarter less time in our test builds; not timed in the game yet). The roads themselves are the same.
 - Sidewalks should no longer lie over the lanes of the street next to them where two streets run close side by side, or where a wide sidewalk turns the corner into a narrower one. Found at Fremantle (near GitHub #524) and Fort Collins (GitHub #1298), checked on drawings of the built road tiles, not seen in a game yet.

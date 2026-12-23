@@ -39,7 +39,12 @@ import revisitpack
 
 ON = os.environ.get("BNE_REVISIT", "on") != "off"
 SKIP = {k for k in os.environ.get("BNE_REVISIT_SKIP", "").split(",") if k}     # kinds left out (tests: "roads,far")
-MAX_MB = float(os.environ.get("BNE_REVISIT_MB", "2000"))      # the cache's size, cut back at start (earthd)
+# the cache's size, cut back at start (earthd): SHARE_OF_CAP of the player's cache cap within MIN_MB-MAX_MB_CAP (configure).
+# It was 2000 MB whatever the cap: some seven 2 km city drives (0.3 GB each, Istanbul and Berlin 2026-12-23), so with a
+# cap of 20 GB the places of the day before were built again
+SHARE_OF_CAP = 0.25
+MIN_MB, MAX_MB_CAP = 2000.0, 10000.0
+MAX_MB = float(os.environ.get("BNE_REVISIT_MB", "") or MIN_MB)
 revisitpack.CAP_BYTES = MAX_MB * 1e6
 SUBDIR = "revisit"
 CACHE_DIR = None            # the server's cache folder (blockworker._State, earthd.Server): stores without one at hand
@@ -1871,6 +1876,23 @@ def _with_sides(path, blobs, meta):
         except OSError:
             pass
     return blobs, meta.get("extra")
+
+
+def budget_mb(cap_bytes):
+    """The cache's size (MB) for a download cache cap of cap_bytes (None: no cap, MIN_MB as before the share)."""
+    if not cap_bytes:
+        return MIN_MB
+    return float(min(MAX_MB_CAP, max(MIN_MB, SHARE_OF_CAP * cap_bytes / 1e6)))
+
+
+def configure(cap_bytes):
+    """earthd, before its worker processes start: the cache's size here and for them all (BNE_REVISIT_MB; one the
+    player set stays)."""
+    global MAX_MB
+    if not os.environ.get("BNE_REVISIT_MB"):
+        os.environ["BNE_REVISIT_MB"] = f"{budget_mb(cap_bytes):.0f}"
+    MAX_MB = float(os.environ["BNE_REVISIT_MB"])
+    revisitpack.CAP_BYTES = MAX_MB * 1e6
 
 
 def prune(cache_dir, pinned=(), before=None):

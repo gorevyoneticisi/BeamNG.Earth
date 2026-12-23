@@ -14614,6 +14614,7 @@ async def main_async(args, restart=None):
     disk = cachemod.Cache(args.cache_dir, args.cache_cap)
     blockcachemod.configure(disk.cap)       # (the block cache's share of the cap, for the workers too: before they start)
     blockcachemod.warm()
+    revisitmod.configure(disk.cap)          # (... and the revisit cache's)
     # (this run's generation in the revisit cache's list: a later version shows this one's places while it builds its own)
     threading.Thread(target=revisitmod.register, args=(args.cache_dir,), daemon=True, name="revisit-generation").start()
     threading.Thread(target=prune_own_caches, args=(args.cache_dir, time.time()), daemon=True,
