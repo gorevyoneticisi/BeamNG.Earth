@@ -17,7 +17,11 @@ Everything here is a pure function of its input: no dict-order, set-order or flo
 order dependence (features come sorted by id from the reader).
 """
 import math
+import os
 import struct
+import threading
+import weakref
+from collections import OrderedDict
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -31,6 +35,29 @@ POINT, LINE, POLYGON = 1, 2, 3
 
 
 _NO_ROWS = np.zeros(0, np.int64)
+
+# Features.xy_in's arrays kept per process, bytes over every layer together (least recently asked out, made again from
+# lonlat when asked for: a few ms per million points). Each layer kept its last two frames' and its ECEF with no bound
+# of their own and in no limit's count: 107 MB of a 720 MB road worker after one Yokohama map cell (2026-12-23).
+XY_MEMO_MB = float(os.environ.get("BNGE_XY_MEMO_MB", "16"))
+_xy_kept = OrderedDict()            # (id(layer), frame key, "_ecef" for the ECEF) -> (weak reference to it, bytes)
+_xy_bytes = [0]
+_xy_lock = threading.Lock()
+
+
+def _xy_keep(f, key, nbytes):
+    """Count layer f's converted coordinates under key as just used; the least recently used past XY_MEMO_MB go."""
+    with _xy_lock:
+        k = (id(f), key)
+        old = _xy_kept.pop(k, None)
+        _xy_kept[k] = (weakref.ref(f), nbytes)
+        _xy_bytes[0] += nbytes - (old[1] if old is not None else 0)
+        while _xy_bytes[0] > XY_MEMO_MB * 1e6 and len(_xy_kept) > 1:
+            (_, gone), (ref, n) = _xy_kept.popitem(last=False)
+            _xy_bytes[0] -= n
+            g = ref()
+            if g is not None:
+                (g.__dict__ if gone == "_ecef" else g.__dict__.get("_xy_in", {})).pop(gone, None)
 
 
 @dataclass
@@ -138,13 +165,15 @@ class Features:
                 ecef = self.__dict__.get("_ecef")
                 if ecef is None:
                     ecef = self.__dict__["_ecef"] = fast._ef.lonlat_to_ecef(self.lonlat)
+                _xy_keep(self, "_ecef", ecef.nbytes)
                 got = fast._ef.ecef_to_frame(ecef, frame.origin, frame.rot)
             else:
                 e, n, _ = frame.geodetic_to_enu(self.lonlat[:, 1], self.lonlat[:, 0], 0.0)
                 got = np.stack([e, n], axis=1)
             if len(memo) >= 2:                  # an anchor or two at a time
-                memo.pop(next(iter(memo)))
+                memo.pop(next(iter(memo), None), None)
             memo[key] = got
+        _xy_keep(self, key, got.nbytes)
         return got
 
     def outer_centres(self, frame):
