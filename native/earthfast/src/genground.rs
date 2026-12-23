@@ -244,7 +244,7 @@ const SKIRT_SHADE: f32 = 0.5;
 const SKIRT_LIFT: f32 = 1.08;
 
 /// Smooth value noise in [-1, 1] at (x, y) lattice units (groundpaint::value_noises' formula).
-#[inline]
+#[cfg(test)]
 fn vnoise(x: f64, y: f64, seed: u64) -> f64 {
     let (x0, y0) = (x.floor(), y.floor());
     let (fx, fy) = (x - x0, y - y0);
@@ -260,12 +260,53 @@ fn vnoise(x: f64, y: f64, seed: u64) -> f64 {
     (bot - top) * fy + top
 }
 
+/// x's floor as an integer (the same as x.floor() as i64 for the lattice's coordinates; no libm call on a plain x86-64
+/// build).
+#[inline(always)]
+fn floor_i(x: f64) -> i64 {
+    let i = x as i64;
+    i - ((i as f64) > x) as i64
+}
+
+/// The last lattice cell a noise was asked in: its corners' values. Neighbour texels of a row mostly share it.
+#[derive(Clone, Copy)]
+struct Cell {
+    at: (i64, i64),
+    v: [f64; 4],
+}
+const NO_CELL: Cell = Cell { at: (i64::MIN, i64::MIN), v: [0.0; 4] };
+
+/// vnoise with the corners kept in `cell` (one per seed): the same numbers.
+#[inline(always)]
+fn vnoise_in(cell: &mut Cell, x: f64, y: f64, seed: u64) -> f64 {
+    let (ix, iy) = (floor_i(x), floor_i(y));
+    if cell.at != (ix, iy) {
+        *cell = Cell { at: (ix, iy), v: [noise_hash(ix, iy, seed), noise_hash(ix + 1, iy, seed),
+                                         noise_hash(ix, iy + 1, seed), noise_hash(ix + 1, iy + 1, seed)] };
+    }
+    let (fx, fy) = (x - ix as f64, y - iy as f64);
+    let fx = fx * fx * (3.0 - 2.0 * fx);
+    let fy = fy * fy * (3.0 - 2.0 * fy);
+    let [a, b, c, d] = cell.v;
+    let top = (b - a) * fx + a;
+    let bot = (d - c) * fx + c;
+    (bot - top) * fy + top
+}
+
+/// v.round().clamp(0.0, 255.0) as u8 (halves away from zero) without the round call.
+#[inline(always)]
+fn to_u8(v: f32) -> u8 {
+    let v = v.clamp(0.0, 255.0);
+    let i = v as i32;
+    (i + (v - i as f32 >= 0.5) as i32) as u8
+}
+
 /// Cellular crowns: a dome (0 at a crown's rim and between crowns, 1 at its top) round one jittered point per cell of
 /// `cell` metres, the nearest point's.
 #[inline]
 fn crown(x: f64, y: f64, cell: f64, seed: u64) -> f32 {
     let (gx, gy) = (x / cell, y / cell);
-    let (cx, cy) = (gx.floor() as i64, gy.floor() as i64);
+    let (cx, cy) = (floor_i(gx), floor_i(gy));
     let mut best = f64::INFINITY;
     for dy in -1..=1i64 {
         for dx in -1..=1i64 {
@@ -894,11 +935,23 @@ fn coarse_barriers(s2: &[u8], kind: &[u8], region: &[u32], dist: &[u32], n: usiz
 /// The colour of texel (r, c)'s side of the strongest barrier within a cell of its own cell, and its weight (1 within
 /// BARRIER_NEAR_M of the barrier's line, fading out by BARRIER_FADE_M), or None. The step between the sides is
 /// smoothed over 1.5 m either side of the line (through the barrier cell's centre, across its direction).
-fn barrier_colour(cg: &Coarse, r: usize, c: usize, n: usize, t: f64, region: &[u32]) -> Option<([f32; 3], f32)> {
+#[inline]
+fn barrier_colour(cg: &Coarse, near: &[Option<(i64, i64, i64, i64)>], r: usize, c: usize, n: usize, t: f64,
+                  region: &[u32]) -> Option<([f32; 3], f32)> {
     if r < cg.pr || c < cg.pc || cg.nr == 0 || cg.nc == 0 {
         return None;
     }
-    let (a0, b0) = (((r - cg.pr) / COARSE) as i64, ((c - cg.pc) / COARSE) as i64);
+    let (a, b, dx, dy) = near[(r - cg.pr) / COARSE * (cg.nc + 1) + (c - cg.pc) / COARSE]?;
+    barrier_side(cg, (a, b, dx, dy), r, c, n, t, region)
+}
+
+/// The barrier cell barrier_colour takes for a texel in each coarse cell, (nr + 1) x (nc + 1) (the last row and column:
+/// the texels past the whole cells).
+fn barriers_near(cg: &Coarse) -> Vec<Option<(i64, i64, i64, i64)>> {
+    (0..(cg.nr + 1) * (cg.nc + 1)).map(|i| barrier_of(cg, (i / (cg.nc + 1)) as i64, (i % (cg.nc + 1)) as i64)).collect()
+}
+
+fn barrier_of(cg: &Coarse, a0: i64, b0: i64) -> Option<(i64, i64, i64, i64)> {
     let mut best: Option<(i64, i64, i64, i64)> = None;
     let mut best_d2 = i64::MAX;
     for da in -1..=1i64 {
@@ -918,7 +971,11 @@ fn barrier_colour(cg: &Coarse, r: usize, c: usize, n: usize, t: f64, region: &[u
             }
         }
     }
-    let (a, b, dx, dy) = best?;
+    best
+}
+
+fn barrier_side(cg: &Coarse, (a, b, dx, dy): (i64, i64, i64, i64), r: usize, c: usize, n: usize, t: f64,
+                region: &[u32]) -> Option<([f32; 3], f32)> {
     // the texel's signed distance (m) from the line through the cell's centre, across the edge (gradient direction)
     let half = COARSE as f64 / 2.0;
     let (cy, cx) = (cg.pr as f64 + a as f64 * COARSE as f64 + half, cg.pc as f64 + b as f64 * COARSE as f64 + half);
@@ -1184,6 +1241,7 @@ fn gen_ground_impl<'py>(py: Python<'py>, s2: PyReadonlyArray3<'py, u8>, kind: Py
         let threads = par::threads_for(n * n, 65536);
         let cg = coarse_barriers(&s2, &kind, &region, &dist, n, gr, gc);
         let sp = stripe_patches(&cg, &kind, n);
+        let near = barriers_near(&cg);
         // (stage 4) open ground under the canopy model where the game placed no tree: the photo there is the canopy's
         // colour, not the ground's; its colour the region's (from texels without canopy), never a sample
         let dirty: Vec<bool> = (0..n * n).map(|i| {
@@ -1253,6 +1311,8 @@ fn gen_ground_impl<'py>(py: Python<'py>, s2: PyReadonlyArray3<'py, u8>, kind: Py
         let stride = if dual { 6 } else { 3 };
         let mut col = vec![0f32; n * n * stride];
         par::rows(&mut col, n * stride, threads, |r, row| {
+            let mut cells = [[NO_CELL; 3]; NKINDS];
+            let mut tint_cell = NO_CELL;
             for c in 0..n {
                 let i = r * n + c;
                 let k = kind[i];
@@ -1352,14 +1412,15 @@ fn gen_ground_impl<'py>(py: Python<'py>, s2: PyReadonlyArray3<'py, u8>, kind: Py
                 }
                 // (stage 3) a field's edge the photo shows inside one region (two unmapped fields of one class): each
                 // side its own colour, sampled BARRIER_PROBE cells off the edge, the step at the edge's line
-                let side = barrier_colour(&cg, r, c, n, t, &region);
+                let side = barrier_colour(&cg, &near, r, c, n, t, &region);
                 // the kind's fine detail, world-locked
                 let det = &DETAIL[k as usize];
                 let (wx, wy) = (ox + c as f64 * t, oy - r as f64 * t);
                 let mut f = 1.0f32;
                 for (o, &(size, amp)) in det.octaves.iter().enumerate() {
                     if size > 0.0 && amp > 0.0 {
-                        f += amp * vnoise(wx / size, wy / size, 101 + 16 * k as u64 + o as u64) as f32;
+                        f += amp * vnoise_in(&mut cells[k as usize][o], wx / size, wy / size,
+                                             101 + 16 * k as u64 + o as u64) as f32;
                     }
                 }
                 if k == TREE || k == SHRUB {
@@ -1399,7 +1460,7 @@ fn gen_ground_impl<'py>(py: Python<'py>, s2: PyReadonlyArray3<'py, u8>, kind: Py
                 } else {
                     None
                 };
-                let tn = if det.tint > 0.0 { det.tint * vnoise(wx / 24.0, wy / 24.0, 977) as f32 } else { 0.0 };
+                let tn = if det.tint > 0.0 { det.tint * vnoise_in(&mut tint_cell, wx / 24.0, wy / 24.0, 977) as f32 } else { 0.0 };
                 // (the steps from here on the texel's base: the barrier's colour, the detail, the rows, the tint)
                 let finish = |mut base: [f32; 3]| -> [f32; 3] {
                     if let Some((sc, w)) = side {
@@ -1435,8 +1496,14 @@ fn gen_ground_impl<'py>(py: Python<'py>, s2: PyReadonlyArray3<'py, u8>, kind: Py
             par::rows(&mut out, n * 3, threads, |r, row| {
                 for c in 0..n {
                     let i = r * n + c;
+                    if dist[i] > 3 {
+                        for ch in 0..3 {
+                            row[c * 3 + ch] = to_u8(col[i * stride + off + ch]);
+                        }
+                        continue;
+                    }
                     for ch in 0..3 {
-                        let v = if dist[i] <= 3 {
+                        let v = {
                             let (mut sum, mut k) = (0f32, 0f32);
                             for y in r.saturating_sub(1)..=(r + 1).min(n - 1) {
                                 for x in c.saturating_sub(1)..=(c + 1).min(n - 1) {
@@ -1445,10 +1512,8 @@ fn gen_ground_impl<'py>(py: Python<'py>, s2: PyReadonlyArray3<'py, u8>, kind: Py
                                 }
                             }
                             sum / k
-                        } else {
-                            col[i * stride + off + ch]
                         };
-                        row[c * 3 + ch] = v.round().clamp(0.0, 255.0) as u8;
+                        row[c * 3 + ch] = to_u8(v);
                     }
                 }
             });
@@ -1575,6 +1640,21 @@ mod tests {
         assert_eq!(d[4], 3);
         assert_eq!(d[2], 6);
         assert_eq!(d[0], 12);
+    }
+
+    #[test]
+    fn quick_forms_give_the_same_bits() {
+        let mut cell = NO_CELL;
+        for i in 0..40000i64 {
+            let (x, y) = ((i - 20000) as f64 * 0.137, (i % 977 - 480) as f64 * 0.071);
+            assert_eq!(floor_i(x), x.floor() as i64);
+            assert_eq!(vnoise_in(&mut cell, x, y, 117).to_bits(), vnoise(x, y, 117).to_bits());
+            let v = (i - 5000) as f32 * 0.03125 * 0.5;
+            assert_eq!(to_u8(v), v.round().clamp(0.0, 255.0) as u8, "{v}");
+        }
+        for v in [0.49999997f32, 0.5, 254.5, 254.49998, -0.5, -0.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            assert_eq!(to_u8(v), v.round().clamp(0.0, 255.0) as u8, "{v}");
+        }
     }
 
     #[test]

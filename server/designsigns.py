@@ -4,6 +4,7 @@ collision boxes) both import, data and pure geometry only, so neither waits on t
 its height in trees.lua's DE_SIGNS (HEIGHTS: rows carry it, so the mesh is drawn at scale 1, its plate and lower edge
 as built). A group is a face alone, over its 1002 plate (_p<k>, k an index into PLATES) or over another face
 (_<face>: UNDER), in one of three sizes (SIZES: a suffix, Größe 1, 2 and 3). And its zone signs (ZONE_*: the sign tiles' dezones.de_zone_mesh, no group)."""
+import functools
 import math
 import dmath
 
@@ -74,6 +75,7 @@ def edge(shape, size, segs=4):
     return rounded(n, first, r_in * size, radius * size, segs)
 
 
+@functools.lru_cache(None)
 def extent(shape, size):
     """(x0, z0, x1, z1) of edge(shape, size) round its middle."""
     pts = edge(shape, size)

@@ -409,9 +409,23 @@ def low_free_gb(gb):
     return min(LOW_FREE_MAX_GB, max(LOW_FREE_MIN_GB, LOW_FREE_FRAC * gb))
 
 
+# The cycle collector's thresholds (Python's own: 700, 10, 10). Its full passes walk every live container, and a planning
+# process holds millions: 3 % of a Miami drive's CPU, 6 % of a Berlin one's, for next to nothing freed (what is freed goes
+# by its reference count). Rarer here: 0.8 % and 1.5 %, the peak memory the same (2026-12-23). A shed still collects.
+GC_THRESHOLDS = (20000, 20, 50)
+
+
+def calm_gc():
+    """GC_THRESHOLDS set in this process. BNE_GC=off: Python's own."""
+    import gc
+    if os.environ.get("BNE_GC") != "off":
+        gc.set_threshold(*GC_THRESHOLDS)
+
+
 def apply(is_small=None):
     """Set the cache sizes of this process's modules for the profile; returns whether it is the small one."""
     is_small = small() if is_small is None else is_small
+    calm_gc()
     global SHED_MB, LOW_FREE_GB, TREE_MB, ROTATE_MB, TIER, LIMIT_MB
     gb = total_gb()
     LIMIT_MB = limit_mb(gb)

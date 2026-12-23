@@ -1329,6 +1329,7 @@ def paint_plazas(idx, lat, lon, feats_list, us_looks=None):
 
 # Gas station forecourts (gasstations.forecourt_pad: Surface.fuel_pads, from the road tiles), asphalt in the ground
 # models, the photo (the paved roads' colour, under the roads) and the near tiles' asphalt mask
+WALK_PADS = "walk:"            # a pad id: the asphalt under a path's strip (walkways.tile_pads)
 LOOSE_PADS = "walkg:"          # a pad id: the ground is loose, not asphalt (walkways.tile_pads)
 FUEL_PAD_STATIONS = 4096        # stations' pads kept (a few small rings each)
 FRONTAGE_PAD_TILES = 512

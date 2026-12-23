@@ -508,6 +508,7 @@ BASE_AGAIN_S = 10.0
 # ... and once no new pads came for PADS_QUIET_S, PADS_LATE_S after the first of them at most: the road tiles round a new
 # block bring theirs one after another for half a minute, and each finished photo was painted again 10 s later
 PADS_QUIET_S = 4.0
+WALK_PADS_WAIT = os.environ.get("BNE_WALK_PADS_WAIT") != "off"      # (pads_stale's base_walk; off: at once)
 PADS_LATE_S = 24.0
 BASE_BACKOFF_MAX_S = 60.0
 BASE_PROBE_S = 1.0          # s between looks at a waiting block's data (base_ready) and marks
@@ -1807,6 +1808,7 @@ class Server:
         self.photo_pool = None          # requested blocks' photos and stand-ins (main(): PHOTO_PROCESS_MIN_CPUS)
         self.recent_full = collections.deque(maxlen=RECENT_FULL)  # (aid, cx, cy, rgb, canopy or None): last photos
         self.base_lock = threading.Lock()
+        self.base_walk = set()          # blocks whose photo lacks only path strips' ground (pads_stale, walk_release)
         self.pads_rebuild = set()       # blocks built without gas station pads that lie on them (pads_stale)
         self.roads_rebuild = set()      # blocks built before every road cell under them was on disk (roads_refresh)
         self.roads_need = {}            # ... and what each waits for: "roads" (its roads painted) or "landcover"
@@ -4729,19 +4731,38 @@ class Server:
                 if self.near_visual == "detail" and (affected is None or any(
                         not str(sid).startswith((surfacemod.FRONTAGE_PAD_PREFIX, surfacemod.LOOSE_PADS))
                         for sid in affected)):
-                    was = key in self.base_stale
-                    self.base_stale.add(key)
-                    info = self.hm.get(key)
-                    if not isinstance(info, dict):
+                    if affected is not None and WALK_PADS_WAIT and hasattr(self, "base_walk") and all(
+                            str(sid).startswith((surfacemod.WALK_PADS, surfacemod.FRONTAGE_PAD_PREFIX,
+                                                 surfacemod.LOOSE_PADS)) for sid in affected):
+                        # (path strips alone: 0.3 m of asphalt beside the strip that covers it. Every block under a
+                        # moving car was painted twice for them: painted again once it goes slowly, walk_release)
+                        self.base_walk.add(key)
                         continue
-                    now = info["padsAt"] = _base_clock()
-                    # (the next pads with it. A block whose photo waits for something else too, a stand-in's full one:
-                    # not held back)
-                    if not was or info.get("padsSince") is not None:
-                        at = min(max(now + PADS_QUIET_S, info.get("baseMadeAt", now - BASE_AGAIN_S) + BASE_AGAIN_S),
-                                 info.setdefault("padsSince", now) + PADS_LATE_S)
-                        if info.get("baseRetryAt") in (None, info.get("padsRetryAt")):      # (no other wait of its own)
-                            info["baseRetryAt"] = info["padsRetryAt"] = at
+                    Server.pad_mark(self, key)
+
+    def pad_mark(self, key):
+        """(pads_stale) Block key's photo painted again for its new pads, once they have settled."""
+        was = key in self.base_stale
+        self.base_stale.add(key)
+        info = self.hm.get(key)
+        if not isinstance(info, dict):
+            return
+        now = info["padsAt"] = _base_clock()
+        # (the next pads with it. A block whose photo waits for something else too, a stand-in's full one:
+        # not held back)
+        if not was or info.get("padsSince") is not None:
+            at = min(max(now + PADS_QUIET_S, info.get("baseMadeAt", now - BASE_AGAIN_S) + BASE_AGAIN_S),
+                     info.setdefault("padsSince", now) + PADS_LATE_S)
+            if info.get("baseRetryAt") in (None, info.get("padsRetryAt")):      # (no other wait of its own)
+                info["baseRetryAt"] = info["padsRetryAt"] = at
+
+    def walk_release(self):
+        """The blocks whose photo lacks path strips' ground only (base_walk) marked for painting again: the car goes
+        slower than PADS_REFRESH_MS (Connection.base_refresh)."""
+        for key in list(self.base_walk):
+            self.base_walk.discard(key)
+            if key in self.hm:
+                self.pad_mark(key)
 
     @staticmethod
     def _ring_meets(anchor, ring, x0, y0, x1, y1):
@@ -5850,6 +5871,7 @@ class Server:
         t1 = time.perf_counter()
         photo = []
         canopies = []                       # (its canopy version, for the revisit cache: _base_keep)
+        getattr(self, "base_walk", set()).discard((getattr(anchor, "id", None), cx, cy))   # (its pads: the ones known now)
         plain = URGENT_ELSEWHERE and urgent       # (analyses on: its photo without them at once, then refreshed)
         # (a block in use built again (gas station pads, a refresh): its photo under a new name, as base_refresh's. The
         # engine watches the photo it shows: written over in place, it reloaded it and froze for good in its
@@ -6279,7 +6301,8 @@ class Server:
         """The block's photo just made kept in the revisit cache when it is final (see base_revisit_key); canopy:
         (its rgb, its canopy version) (write_base canopy_out), kept with it."""
         key = (anchor.id, cx, cy)
-        if self.base_pending.get(key) or key in self.base_stale or not revisitmod.all_complete(f0):
+        if self.base_pending.get(key) or key in self.base_stale or key in getattr(self, "base_walk", ()) \
+                or not revisitmod.all_complete(f0):
             return
         size = self.layout.block * heightmap.SQUARE
         if not self._photo_data_cached(anchor, cx - size / 2 - BASE_SHIFT_M, cy - size / 2 - BASE_SHIFT_M, size):
@@ -13084,8 +13107,8 @@ class Connection:
             self.s.map_ahead(self.s.anchors[aid], *self.focus, *self.vel, self.track.turn())   # (PR #1516)
             self.s.download_ahead(self.s.anchors[aid], *self.focus, *self.vel, tree=tree)
             self.s.bake_sync(self.s.anchors[aid], *self.focus)
+            self.pads_refresh(aid)      # (first: the block it builds again gets its new photo with it)
             self.base_refresh(aid)
-            self.pads_refresh(aid)
             self.roads_refresh(aid)
             self.prov_refresh(aid)
 
@@ -13193,6 +13216,8 @@ class Connection:
         all its NAIP tiles were fetched (Server.base_stale) and they are all here now: rendered again (a new
         file name) and sent as block_base. One at a time."""
         s = self.s
+        if getattr(s, "base_walk", None) and math.hypot(*self.vel) <= PADS_REFRESH_MS:
+            s.walk_release()
         if self.base_busy or not s.base_stale or s.imagery is None or s.near_visual != "detail":
             return
         anchor = s.anchors.get(aid)
@@ -13204,6 +13229,8 @@ class Connection:
         key = fast._ef.photo_refresh_key(self, aid, anchor, now)
         if key is None:
             return
+        if getattr(self, "pads_busy", False) and getattr(self, "pads_key", None) == key:
+            return              # (being built again with its pads, its photo too: the same photo was painted twice)
         self.base_busy = True
         # (what it was rendered with last and whether this process said its data is here: photo_refresh_key takes a
         # block whose photo was skipped without asking base_ready; the same pending back from a ready one is no
@@ -13220,6 +13247,7 @@ class Connection:
                 pool = pick["procs"][0]
                 rev = next(s.base_rev)
                 began = _base_clock()
+                getattr(s, "base_walk", set()).discard(key)     # (painted with the pads known now)
                 # (one snow snapshot for the refresh: its key, its render and its store, as _base_photo's; the
                 # generation first)
                 gen0, snow = getattr(s, "snow_gen", 0), Server.base_snow(s, anchor, key[1], key[2])
@@ -13791,6 +13819,7 @@ class Connection:
                 self.pads_busy = False
             info = Server.current_revision(s, key, info)
             s.base_stale.discard(key)           # (its photo built with them too)
+            getattr(s, "base_walk", set()).discard(key)
             s.hm_sent.append(key)
             log.info("block %s built again with its gas station pads", key)
             self.send({"type": "terrain_refresh", "anchorId": key[0], **self.terrain_msg(key, info)})
