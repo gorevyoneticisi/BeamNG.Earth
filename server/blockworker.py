@@ -877,13 +877,19 @@ def airport_aware(elev):
     (_chain_store), whose first solve may run nested inside a tunnel's bore fit (a profile pin's solve) and is kept
     for every later reader (Codex r3 #4: tunnel-first gave airport-free bridge heights, bridge-first airport-aware
     ones). Its tag is elev's: the same ground as dev's, the same memo keys."""
-    def aware(la, lo):
-        was = getattr(_no_airports, "on", False)
-        _no_airports.on = False
-        try:
-            return elev(la, lo)
-        finally:
-            _no_airports.on = was
+    def with_airports(read):
+        def aware(la, lo):
+            was = getattr(_no_airports, "on", False)
+            _no_airports.on = False
+            try:
+                return read(la, lo)
+            finally:
+                _no_airports.on = was
+        return aware
+    aware = with_airports(elev)
+    points = getattr(elev, "points", None)
+    if points is not None:
+        aware.points = with_airports(points)
     aware.tag = getattr(elev, "tag", getattr(elev, "__name__", ""))
     aware.prepare = getattr(elev, "prepare", None)
     return aware

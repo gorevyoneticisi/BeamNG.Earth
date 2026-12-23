@@ -9029,7 +9029,9 @@ class BridgeProfiles:
 
     def _ground(self, xy):
         la, lo, _ = self.frame.enu_to_geodetic(xy[:, 0], xy[:, 1], 0.0)
-        return self.frame.geodetic_to_enu(la, lo, np.asarray(self.elev(la, lo), np.float64))[2]
+        # (the same heights without planning the tunnels of cells whose tunnels reach no point: deckseat.tile_elev)
+        elev = (getattr(self.elev, "points", None) if self.STRUCTURES else None) or self.elev
+        return self.frame.geodetic_to_enu(la, lo, np.asarray(elev(la, lo), np.float64))[2]
 
     specs_of = staticmethod(lambda feats: bridge_specs(feats))
     parts_of = staticmethod(lambda feats, i: bridge_parts(feats, i))
