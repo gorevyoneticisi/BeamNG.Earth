@@ -198,6 +198,7 @@ mod cisbld;
 mod specs;
 mod gsrows;
 mod places;
+mod geopoint;
 mod planends;
 mod planset;
 mod corridor;
@@ -7255,6 +7256,7 @@ fn earthfast(m: &Bound<'_, PyModule>) -> PyResult<()> {
 
     m.add_function(wrap_pyfunction!(places::roof_corners, m)?)?;
     m.add_function(wrap_pyfunction!(places::grid_marks, m)?)?;
+    geopoint::register(m)?;
     m.add_function(wrap_pyfunction!(roadwear::wear_plan, m)?)?;
     // 202: roadwear (wear_plan: tyre polish, concrete joints, cracks, patches, manholes, oil spots along a tile's roads)
     m.add_function(wrap_pyfunction!(roadtone::paint_lines_toned, m)?)?;
