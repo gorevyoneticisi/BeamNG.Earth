@@ -3010,21 +3010,24 @@ def _road_specs_kept(feats, urban_fn=None, widths=None, left_hand=False):
             build = revisit.outer_build()
             if build is not None:
                 short = feats.__dict__.setdefault("_road_specs_short", {})
+                was = short.pop((k, id(build)), None)
+                times = was[5] + 1 if was is not None and was[0] is build else 1
                 while len(short) >= SHORT_SPECS_KEPT:
                     try:
                         short.pop(next(iter(short)), None)
                     except (StopIteration, RuntimeError):       # (another thread's at the same time)
                         break
                 short[(k, id(build))] = (build, revisit.thread_faults() - f0, revisit.thread_lidar_faults() - l0,
-                                         rd.until, got)
+                                         rd.until, got, times)
     return got
 
 
 SHORT_SPECS_KEPT = 8    # a layer's specs made short of something, kept for the builds that made them
+SHORT_SPECS_TRIES = 3   # times a build makes them before it reads them again (a failure of a moment is over by then)
 
 
 def _short_specs(feats, k):
-    """The specs this thread's build made before while a download failed, their faults said again (that build is not
+    """The specs this thread's build made SHORT_SPECS_TRIES times while a download failed, their faults said again (that build is not
     kept, as if they were made again); None: none, or another build's (it asks again, PR #634). A cell's plans ask for
     their specs hundreds of times: each made them all again, seconds a time in Germany, and never ended (issue
     #2146)."""
@@ -3034,9 +3037,9 @@ def _short_specs(feats, k):
     import revisit
     build = revisit.outer_build()
     had = short.get((k, id(build))) if build is not None else None
-    if had is None or had[0] is not build:
+    if had is None or had[0] is not build or had[5] < SHORT_SPECS_TRIES:
         return None
-    _, n, lidar, until, got = had
+    _, n, lidar, until, got, _ = had
     revisit.carry(n, lidar)
     if until is not None:
         revisit.expires(until)

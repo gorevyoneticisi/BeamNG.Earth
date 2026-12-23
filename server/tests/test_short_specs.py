@@ -1,4 +1,4 @@
-"""Road specs made while a download failed: made once per build, their faults said each time they are read, and made
+"""Road specs made while a download failed: made a few times per build, not at every call, their faults said each time they are read, and made
 again by the next build (issue #2146: a German cell's plans made them again at every call and never ended)."""
 import os
 import sys
@@ -42,18 +42,29 @@ class ShortSpecsTest(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
 
-    def test_once_per_build_and_each_read_says_its_faults(self):
+    def test_a_few_times_per_build_and_each_read_says_its_faults(self):
         f = Feats()
         with revisit.scope() as whole:
-            for i in range(5):
+            for i in range(20):
                 n0 = revisit.thread_faults()
                 with revisit.scope() as part:
-                    self.assertEqual(roads.road_specs(f), [1])
+                    self.assertEqual(roads.road_specs(f), [min(i + 1, roads.SHORT_SPECS_TRIES)])
                 self.assertFalse(part.complete)
                 self.assertEqual(part.n, 1)
                 self.assertEqual(revisit.thread_faults(), n0 + 1)
-        self.assertEqual(self.made, 1)
-        self.assertEqual(whole.n, 5)
+        self.assertEqual(self.made, roads.SHORT_SPECS_TRIES)
+        self.assertEqual(whole.n, 20)
+
+    def test_a_failure_of_a_moment_is_over_in_the_same_build(self):
+        f = Feats()
+        with revisit.scope():
+            roads.road_specs(f)
+            self.short = False
+            with revisit.scope() as b:
+                self.assertEqual(roads.road_specs(f), [2])
+            self.assertTrue(b.complete)
+            self.assertEqual(roads.road_specs(f), [2])
+        self.assertEqual(self.made, 2)
 
     def test_the_next_build_asks_again_and_keeps_whole_ones(self):
         f = Feats()
@@ -76,11 +87,12 @@ class ShortSpecsTest(unittest.TestCase):
         self.short, self.until = False, 5e9
         f = Feats()
         with revisit.scope():
-            roads.road_specs(f)
+            for _ in range(roads.SHORT_SPECS_TRIES):
+                roads.road_specs(f)
             with revisit.scope() as b:
                 roads.road_specs(f)
             self.assertEqual(b.until, 5e9)
-        self.assertEqual(self.made, 1)
+        self.assertEqual(self.made, roads.SHORT_SPECS_TRIES)
 
 
 if __name__ == "__main__":
