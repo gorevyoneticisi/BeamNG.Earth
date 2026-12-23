@@ -5864,7 +5864,7 @@ class _Planner:
         read_faults = []
         # each deck's neighbours (the decks of the cells it lies in: no cells read past them): their footprints are
         # left out of its side samples
-        masks, mask_of, mindex, keep, by_cells = [], [], {}, [], {}
+        masks, mask_of, mbox, keep, by_cells = [], [], [], [], {}
         for (line, half), hf in zip(lines, home_faults):
             la, lo, _ = self.frame.enu_to_geodetic(line[:, 0], line[:, 1], 0.0)
             cells = tuple(self._cells_round(np.asarray(la, np.float64), np.asarray(lo, np.float64), 0.0))
@@ -5873,16 +5873,13 @@ class _Planner:
                 # (the set's read faults kept with it: every deck made from it is short of them, not only the first)
                 with revisit.scope() as read:
                     near, short = self._decks_in(cells)
-                items = sorted(near.items())
-                for mk, (ml, mh) in items:
-                    # (per cell set: another set's copy of a neighbour deck is another cell's, and a deck's patch then
-                    # depended on the decks patched with it)
-                    if (cells, mk) not in mindex:
-                        mindex[(cells, mk)] = len(masks)
-                        masks.append((ml, mh))
-                idx = np.array([mindex[(cells, mk)] for mk, _v in items], np.int64)
-                bx = np.array([(*ml.min(0) - mh, *ml.max(0) + mh) for _mk, (ml, mh) in items],
-                              np.float64).reshape(-1, 4)
+                # (per cell set: another set's copy of a neighbour deck is another cell's, and a deck's patch then
+                # depended on the decks patched with it)
+                idx = np.arange(len(masks), len(masks) + len(near))
+                masks += [v for _k, v in sorted(near.items())]
+                mbox.append(_line_boxes([ml for ml, _mh in masks[len(masks) - len(near):]]))
+                mh = np.array([h for _ml, h in masks[len(masks) - len(near):]], np.float64).reshape(-1, 1)
+                bx = np.concatenate([mbox[-1][:, :2] - mh, mbox[-1][:, 2:] + mh], axis=1)
                 got = by_cells[cells] = (idx, bx, short, (read.n, read.lidar))
             idx, bx, short, sf = got
             keep.append(not short)
@@ -5906,11 +5903,13 @@ class _Planner:
                                                   DECK_GROUND_T0_M, DECK_GROUND_T1_M, DECK_GROUND_MASK_M)
         a = 0
         got = {}
+        mboxes = np.concatenate(mbox) if mbox else np.zeros((0, 4))
         for k, (line, half), on, mo in zip(todo, lines, active, mask_of):
             if on:
                 r = np.array(rows[soff[a]:soff[a + 1]], np.float64)
                 if DECK_GROUND_ABUT_M > 0 and len(r):
-                    r[:, 5] *= deck_ground_abut_taper(line, r[:, 0], [masks[j][0] for j in mo])
+                    r[:, 5] *= deck_ground_abut_taper(line, r[:, 0], [masks[j][0] for j in mo],
+                                                      boxes=mboxes[np.array(mo, np.int64)])
                 got[k] = (line, half, r)
                 a += 1
             else:
@@ -8900,11 +8899,12 @@ def rail_plan(fid, xy, z):
     return p
 
 
-def deck_ground_abut_taper(line, s, others, fade=None, joint=None):
+def deck_ground_abut_taper(line, s, others, fade=None, joint=None, boxes=None):
     """(m,) factors of a deck's ground correction at its stations' arcs s (DECK_GROUND_*): 0 at an end no other deck
     goes on from (others: their lines (k, 2+); an abutment: no line within DECK_GROUND_JOINT_M of the point
     DECK_GROUND_JOINT_M + 2 m on past the end), rising smoothly to 1 over DECK_GROUND_ABUT_M into the deck; 1 all along
-    between two joints. (Another copy of the same deck, or a twin carriageway's beside it, does not go on.) Pure."""
+    between two joints. (Another copy of the same deck, or a twin carriageway's beside it, does not go on.) boxes: the
+    others' (_line_boxes) when the caller has them: only those that near the point are measured. Pure."""
     fade = DECK_GROUND_ABUT_M if fade is None else fade
     joint = DECK_GROUND_JOINT_M if joint is None else joint
     s = np.asarray(s, np.float64)
@@ -8919,7 +8919,9 @@ def deck_ground_abut_taper(line, s, others, fade=None, joint=None):
                             (line[-1], (line[-1] - line[k1]) / seg[k1], length - s)):
         probe = end + out_dir * (joint + 2.0)
         free = True
-        for o in others:
+        # (SLACK 1 mm: past any rounding of a distance)
+        for o in others if boxes is None else [others[i] for i in np.flatnonzero(
+                _boxes_meet(boxes, probe - joint - 1e-3, probe + joint + 1e-3)).tolist()]:
             o = np.asarray(o, np.float64)[:, :2]
             if len(o) < 2:
                 continue
