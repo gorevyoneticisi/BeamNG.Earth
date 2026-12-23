@@ -30,7 +30,8 @@ pub struct Line {
     pub p: Vec<[f64; 2]>,
     pub arc: Vec<f64>,
     pub half: f64,
-    boxes: Vec<[f64; 4]>,   // per BLOCK segments, their box (project)
+    boxes: Vec<[f64; 4]>,   // per BLOCK segments, their box (project, Mask::holds)
+    whole: [f64; 4],        // the line's box
 }
 
 /// Segments per box of a line (Line::project).
@@ -48,7 +49,8 @@ impl Line {
         }
         let ns = p.len().saturating_sub(1);
         let boxes = (0..ns).step_by(BLOCK).map(|a| box_of(p[a..=(a + BLOCK).min(ns)].iter().copied())).collect();
-        Line { p, arc, half, boxes }
+        let whole = box_of(p.iter().copied());
+        Line { p, arc, half, boxes, whole }
     }
 
     pub fn length(&self) -> f64 {
@@ -146,14 +148,7 @@ impl Line {
     }
 
     fn bbox(&self) -> [f64; 4] {
-        let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
-        for q in &self.p {
-            b[0] = b[0].min(q[0]);
-            b[1] = b[1].min(q[1]);
-            b[2] = b[2].max(q[0]);
-            b[3] = b[3].max(q[1]);
-        }
-        b
+        self.whole
     }
 }
 
@@ -244,12 +239,18 @@ impl<'a> Mask<'a> {
     }
 
     /// Whether q lies nearer than lim to one of the line's segments: Line::project's distance, without the segments
-    /// whose box is further off than that (SLACK: past any rounding of the distance).
+    /// whose box is further off than that (SLACK: past any rounding of the distance), whole blocks of them at a time.
     fn holds(&self, q: [f64; 2]) -> bool {
         const SLACK: f64 = 1e-3;
         let r = self.lim + SLACK;
-        self.line.p.windows(2).any(|s| {
-            let (a, b) = (s[0], s[1]);
+        let ns = self.line.p.len().saturating_sub(1);
+        let near = |k: usize| {
+            let b = &self.line.boxes[k];
+            !(q[0] < b[0] - r || q[0] > b[2] + r || q[1] < b[1] - r || q[1] > b[3] + r)
+        };
+        let blocks = (0..self.line.boxes.len()).filter(|&k| near(k));
+        blocks.flat_map(|k| k * BLOCK..((k + 1) * BLOCK).min(ns)).any(|j| {
+            let (a, b) = (self.line.p[j], self.line.p[j + 1]);
             if q[0] < a[0].min(b[0]) - r || q[0] > a[0].max(b[0]) + r || q[1] < a[1].min(b[1]) - r
                 || q[1] > a[1].max(b[1]) + r {
                 return false;
