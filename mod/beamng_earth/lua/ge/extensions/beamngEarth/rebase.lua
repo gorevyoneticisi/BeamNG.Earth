@@ -197,7 +197,9 @@ end
 -- 0.6 m away (vehicle/controller/couplings/fifthwheel.lua: state 'detaching'), so the couplings known before the move
 -- (core_trailerRespawn's registry; it keeps an entry through a break, onCouplerDetached returns on breakForce > 0) are
 -- attached again after it, a few times over RECOUPLE_AT, with obj:attachExternalCoupler as the fifth wheel itself does
--- (its onCouplerAttached then sets it attached), only where the vehicle reports nothing attached.
+-- (its onCouplerAttached then sets it attached), only where that coupler node has nothing attached (asked of the vehicle as
+-- a whole, a trailer in the middle of a road train counted as attached by its other end: its broken coupling stayed off,
+-- issue #1808).
 M.RECOUPLE_AT = { 0, 0.15, 0.4, 0.8, 1.5, 2.5 }   -- s after the rebase's phase 2
 
 -- The couplings now: { { veh, trailer, node, trailerNode } } (head vehicle id, trailer id, their coupler node cids).
@@ -217,12 +219,18 @@ function M.couplings()
   return out
 end
 
--- The vehicle Lua that attaches coupling c again if its vehicle has nothing attached. Pure.
+-- The vehicle Lua that attaches coupling c again if nothing is attached to its node. Pure.
 function M.recoupleCommand(c)
   return string.format([[
 local N, TID, TN = %d, %d, %d
-local att = (beamstate.isCouplerAttached and beamstate.isCouplerAttached())
-  or (extensions.couplings and extensions.couplings.isCouplerAttached and extensions.couplings.isCouplerAttached())
+local ac = beamstate.attachedCouplers
+local att
+if type(ac) == 'table' then
+  att = ac[N] ~= nil
+else
+  att = (beamstate.isCouplerAttached and beamstate.isCouplerAttached())
+    or (extensions.couplings and extensions.couplings.isCouplerAttached and extensions.couplings.isCouplerAttached())
+end
 local nd = v and v.data and v.data.nodes and v.data.nodes[N]
 if not att and nd then
   obj:attachExternalCoupler(N, TID, TN, nd.couplerStrength or 10000000, math.max(nd.couplerRadius or 0.5, 0.5),

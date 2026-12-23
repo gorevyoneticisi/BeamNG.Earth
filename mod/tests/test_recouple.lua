@@ -19,6 +19,18 @@ T.check(cmd:find('attachExternalCoupler%(N, TID, TN') and cmd:find('local N, TID
   and cmd:find('isCouplerAttached'), 'the vehicle command attaches node 7 to 102:3 only if nothing is attached')
 T.check(load(cmd) ~= nil, 'the vehicle command is valid Lua')
 
+-- a road train's middle trailer: its other end hitched, this one broken: hitched again; this one hitched: left alone
+local tried = 0
+obj = { attachExternalCoupler = function() tried = tried + 1 end }
+v = { data = { nodes = { [7] = {} } } }
+beamstate = { attachedCouplers = { [9] = { obj2id = 103 } }, isCouplerAttached = function() return true end }
+load(cmd)()
+T.check(tried == 1, 'a broken coupling is attached again though another node of the vehicle is hitched')
+beamstate.attachedCouplers[7] = { obj2id = 102 }
+load(cmd)()
+T.check(tried == 1, 'a coupling still attached is left alone')
+obj, v, beamstate = nil, nil, nil
+
 -- the attempts go out at RECOUPLE_AT, to the head vehicle, while both vehicles exist
 local sent = {}
 local function veh(id)
