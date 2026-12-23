@@ -4,10 +4,9 @@
 Each source's tiles are fetched one at a time, reduced to one small row per building and thrown away, so the ~600 GB of
 CityGML never lie on disk at once (rows: ~20 bytes; shards: ~7 bytes a building).
 
-  python tools/build_lod2_roofs.py fetch HE [workers]    resumable: <root>/out/HE.i2.done, HE.i2.csv.gz (IMPORTER)
+  python tools/build_lod2_roofs.py fetch HE [workers]    resumable: <root>/out/HE.done, HE.csv.gz
   python tools/build_lod2_roofs.py shards DIR HE BY ...  <DIR>/<x>/<y>.npz and manifest.json; DIR is the
-                                                         revision's folder, published as it: .../lod2/r2; only from
-                                                         complete imports of this IMPORTER (<root>/out/HE.i2.complete)
+                                                         revision's folder, published as it: .../lod2/r2
   python tools/build_lod2_roofs.py validate URL ...      lod2_classify blind on German tiles vs their roofType
 
 Sources: the German states (two-letter codes: AdV CityGML with its roofType); CH (swissBUILDINGS3D 3.0, Switzerland and
@@ -15,7 +14,7 @@ Liechtenstein: swisstopo's File Geodatabase per map sheet); EE (Estonia's LoD2 C
 (Vienna's generalised roof model, CityGML per 1:1000 sheet, roofType by name). Where a model has no roofType,
 tools/lod2_classify.py reads the shape from the roof faces into the same AdV code. Each country's shards go to a
 folder of their own: lod2/ Germany, lod2-ch/, lod2-ee/, lod2-wien/, and in it to the revision the server reads,
-lod2/r3/ (server/lod2roofs.SOURCES, namespace()). Shards of another content are published under a new revision (its
+lod2/r2/ (server/lod2roofs.SOURCES, namespace()). Shards of another content are published under a new revision (its
 number raised in SOURCES), never over a published one: the servers' caches and building tiles are keyed by it.
 
 The root is BNE_LOD2_ROOT. Niedersachsen's tile list is its index GeoJSON, saved as <root>/ni.geojson.
@@ -57,6 +56,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import lod2_classify  # noqa: E402
 
 ROOT = os.environ.get("BNE_LOD2_ROOT", "lod2")
+OUT = os.path.join(ROOT, "out")
 TMP = os.path.join(ROOT, "tmp")
 ZOOM = 10
 CHUNK = 1 << 20
@@ -154,28 +154,6 @@ ROOF_NAMES = {"FLACHDACH": 1000, "PULTDACH": 2100, "VERSETZTESPULTDACH": 2200, "
               "KEGELDACH": 3600, "KUPPELDACH": 3700, "SHEDDACH": 3800, "BOGENDACH": 3900, "TONNENDACH": 3900,
               "TURMDACH": 4000, "SPITZDACH": 4000, "MISCHFORM": 5000, "SONSTIGES": 9999}
 SKIP_KINDS = {"30", "40"}   # Estonia's tyyp: a foundation, a ruin (no roof to read)
-# roofType codes that name no shape: 5000 (Mischform, mixed) and 9999 (Sonstiges, other). The roof faces are read for
-# these too (lod2_classify), as for a model without a roofType: on four LGL tiles in Baden-Wuerttemberg (2026-11-27)
-# 994 of 3267 buildings carry one, and the faces of the 826 "mixed" read as 640 gabled and 151 hipped roofs, which
-# the game drew as predicted roofs (flat on a large building). The faces' shape against the model's own on the same
-# tiles' typed roofs: gabled 1120 of 1121, skillion 631 of 652, flat 468 of 469, hipped 18 of 18. A roof the faces
-# say nothing clear about keeps its code (height only, as before).
-# A flat reading is not taken from them: a shapeless code with one level roof face is a block the survey gave no roof
-# (on the same tiles 155 of the 168 "other" read flat, and 95 % of those have a whole-metre height, 3.0 or 9.0 m,
-# against 11 % of all other records; a house there that the game drew with its predicted gable had turned flat, the
-# user's in-game look 2026-11-27). Such a roof stays predicted, as before.
-SHAPELESS = {"5000", "9999"}
-# The revision of the rows `fetch` writes (row(): what a tile's buildings become). The classification runs while a
-# tile is turned into rows, and `fetch` skips the tiles in its .done log and appends to the same CSV: a resumed or
-# repeated import kept the old rows, or mixed old and new ones (the maintainer's review of PR #1578, 2026-12-01). So
-# the log, the rows and the errors are named by it (out_path: HE.i2.csv.gz), and `shards` reads only a state whose
-# import of this revision is complete (its .complete mark: every tile of the state's list done, none failed).
-# Raised whenever what a tile's rows hold changes: row(), swiss_rows() or tools/lod2_classify.py (classify_rise,
-# split_untyped and classify feed both). It is one for every source: a raise fetches each country again, also one whose
-# rows would not change (the review of PR #1578's fixes, 2026-12-02). 1: the files without a revision in their name.
-# 2: a "mixed" (5000) or "other" (9999) roof takes the shape its faces show (SHAPELESS); the ridge's grid bearing is
-# kept to a tenth of a degree (rounded once, in the shards: true_ridge).
-IMPORTER = 2
 
 
 def row(el, epsg, part):
@@ -211,14 +189,9 @@ def row(el, epsg, part):
     if epsg in NORTH_FIRST:
         ground, roofs, walls = ([[(p[1], p[0], p[2]) for p in r] for r in rs] for rs in (ground, roofs, walls))
     rise = None
-    if (not roof or (roof in SHAPELESS and not BLIND)) and roofs:
-        kept = roof                 # (validate compares the faces with the model's own shapes: it leaves them be)
-        code, rise = lod2_classify.classify_rise(roofs)     # (no roofType, or one with no shape: read from the faces)
-        if kept and code == lod2_classify.FLAT:
-            code = None                                     # (a shapeless block, not a measured flat roof)
-        roof = str(code) if code else kept
-        if not code and kept:
-            rise = None                                     # (a shapeless code kept: its roof height as before)
+    if not roof and roofs:
+        code, rise = lod2_classify.classify_rise(roofs)     # (no roofType: the shape read from the roof faces)
+        roof = str(code) if code else ""
     c = centroid(ground or roofs)
     if c is None:
         return None
@@ -619,19 +592,8 @@ def low():
         pass
 
 
-def out_path(state, kind):
-    """A state's import file of this IMPORTER revision: kind "csv.gz" (the rows), "done" (the tiles done), "err" (the
-    tiles that failed), "complete" (the mark that every tile is done)."""
-    return os.path.join(ROOT, "out", f"{state}.i{IMPORTER}.{kind}")
-
-
-def complete(state):
-    """The state's import of this IMPORTER revision is complete (fetch wrote its mark), else False."""
-    return os.path.exists(out_path(state, "complete"))
-
-
 def rows(state):
-    with gzip.open(out_path(state, "csv.gz"), "rt", newline="") as f:
+    with gzip.open(os.path.join(ROOT, "out", state + ".csv.gz"), "rt", newline="") as f:
         for r in csv.reader(f):
             yield r
 
@@ -724,10 +686,6 @@ def build(dest, states):
     m = REV_DIR.fullmatch(os.path.basename(os.path.normpath(dest)))
     if not m:
         raise SystemExit(f"shards: {dest} is not a revision's folder (.../<folder>/r<rev>, server/lod2roofs.SOURCES)")
-    missing = [s for s in states if not complete(s)]
-    if missing:         # (a partial import, or one of another revision, would publish other roofs than the code's)
-        raise SystemExit(f"no complete import of revision {IMPORTER} for {' '.join(missing)}: "
-                         f"run `fetch` for it until every tile is done ({out_path(missing[0], 'complete')})")
     per = {}
     total = files = records = 0
     with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
@@ -752,28 +710,22 @@ def build(dest, states):
             files += 1
             records += len(r)
     with open(os.path.join(dest, "manifest.json"), "w", encoding="utf-8") as fh:
-        json.dump({"built": time.strftime("%Y-%m-%d"), "rev": int(m.group(1)), "importer": IMPORTER, "states": per,
-                   "records": records, "shards": files}, fh, indent=1)
+        json.dump({"built": time.strftime("%Y-%m-%d"), "rev": int(m.group(1)), "states": per, "records": records,
+                   "shards": files}, fh, indent=1)
     print("records", records, "shards", files, "MB", round(total / 1e6, 1), "bytes/record", round(total / records, 1))
 
 
 def fetch(state, workers=2):
-    """A state's tiles turned into rows of this IMPORTER revision, resumable: the tiles in its .done log are skipped.
-    Writes the .complete mark when every tile of the state's list is done (none failed)."""
-    os.makedirs(os.path.join(ROOT, "out"), exist_ok=True)
+    os.makedirs(OUT, exist_ok=True)
     os.makedirs(TMP, exist_ok=True)
     low()
-    mark = out_path(state, "complete")
-    if os.path.exists(mark):
-        os.remove(mark)         # (complete again only once this run has every tile of today's list)
-    done_p = out_path(state, "done")
+    done_p = os.path.join(OUT, state + ".done")
     done = set(open(done_p, encoding="utf-8").read().split("\n")) if os.path.exists(done_p) else set()
-    every = jobs(state)
-    todo = [j for j in every if j[0] not in done]
+    todo = [j for j in jobs(state) if j[0] not in done]
     print(state, "todo", len(todo), "done", len(done), flush=True)
     t0, got, rows_n, errs = time.time(), 0, 0, 0
-    with mp.Pool(workers, initializer=low) as pool, open(out_path(state, "csv.gz"), "ab") as out, \
-            open(done_p, "a", encoding="utf-8") as dl, open(out_path(state, "err"), "a", encoding="utf-8") as el:
+    with mp.Pool(workers, initializer=low) as pool, open(os.path.join(OUT, state + ".csv.gz"), "ab") as out, \
+            open(done_p, "a", encoding="utf-8") as dl, open(os.path.join(OUT, state + ".err"), "a", encoding="utf-8") as el:
         for i, (name, blob, size, res) in enumerate(pool.imap_unordered(work, todo), 1):
             if blob is not None:
                 out.write(blob)
@@ -783,7 +735,6 @@ def fetch(state, workers=2):
             if blob is not None or res == "empty":
                 dl.write(name + "\n")
                 dl.flush()
-                done.add(name)
             else:
                 errs += 1
                 el.write(f"{name}\t{res}\n")
@@ -792,12 +743,6 @@ def fetch(state, workers=2):
                 print(f"{state} {i}/{len(todo)} rows {rows_n} GB {got / 1e9:.1f} err {errs} "
                       f"min {(time.time() - t0) / 60:.0f}", flush=True)
     print(state, "done: rows", rows_n, "errors", errs, flush=True)
-    left = [j[0] for j in every if j[0] not in done]
-    if not left:
-        with open(mark, "w", encoding="utf-8") as f:
-            json.dump({"importer": IMPORTER, "tiles": len(every), "finished": time.strftime("%Y-%m-%d")}, f)
-    else:
-        print(state, "incomplete:", len(left), "tiles not done; run fetch again", flush=True)
 
 
 if __name__ == "__main__":
