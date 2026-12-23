@@ -29,6 +29,9 @@ What changed in each release of BeamNG.Earth, newest first.
 - Generating ground textures may use less CPU time and peak memory, especially while map data is still loading.
   Measured with synthetic blocks on Linux. In-game loading times have not been measured.
 
+- Reduced the chance of a patch without roads where a dirt or gravel road is near paved ones, with "French and European
+  road scenery" on (seen near Jodoigne, Belgium): the road tile there could fail every time it was built.
+
 ## 1.11.6 beta (2026-12-21)
 
 **TLDR: which file do I need?**
