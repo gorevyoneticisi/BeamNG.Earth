@@ -214,14 +214,15 @@ def precache_gaps_wait(seconds=None):
 # again once the lidar is in, in the background (earthd.LateWork). BNE_LIDAR_PREFETCH=off: the waits as before.
 PREFETCH_ENV = "BNGE_LIDAR_PREFETCH"
 PREFETCH_ON = os.environ.get("BNE_LIDAR_PREFETCH", "on") != "off"
-# (fork experiment BNGE_LIDAR_PLAN_WAIT=<s>, default 0: off. The wait above for that long, for the road plans, but not in
+# (BNGE_LIDAR_PLAN_WAIT=<s>, from DarkSwordsman's fork, 0: off. A first visit to Chicago: no road in 224 s without it, the
+# first after 126 s with it, 2026-12-23. The wait above for that long, for the road plans, but not in
 # front of a stand-in block: 1. a stand-in block's flattened roads and road paint read the map's own bridge / tunnel tags
 # and lines (l0roads.corridors, surface._placement): it asks no cell's lidar, so it waits for none and decides none for
 # the run; 2. after a teleport a block's full photo and a graded block built ahead, whose plans ask for the lidar, are
 # handed to their block process only once the prefetch has read the cells round the block (await_prefetch, in a thread
 # of the server's own process; PLAN_WAIT_S at most from the place's first one on): they waited inside that process, and
 # the stand-in blocks queue for the same one.)
-PLAN_WAIT_S = float(os.environ.get("BNGE_LIDAR_PLAN_WAIT", "0"))
+PLAN_WAIT_S = float(os.environ.get("BNGE_LIDAR_PLAN_WAIT", "30"))
 PREFETCHED_WAIT_S = float(os.environ.get("BNGE_LIDAR_PREFETCH_WAIT", "0")) or PLAN_WAIT_S
 PREFETCH_CELLS = int(os.environ.get("BNGE_LIDAR_PREFETCH_CELLS", "4"))     # cells read at once (each: the node pool)
 PREFETCH_POLL_S = 1.0       # s between the prefetch's looks at the cells the run's processes asked for

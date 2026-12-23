@@ -562,7 +562,7 @@ class ProductTest(unittest.TestCase):
             return real(*a, **k)
         with mock.patch.dict(os.environ, {roadz.PREFETCH_ENV: "1", "BNGE_ROADZ_SESSION": "slowcheck"}), \
                 mock.patch.object(roadz, "PREFETCH_ON", True), mock.patch.object(lidarz, "WAIT_S", 0.2), \
-                mock.patch.object(lidarz, "kept_ok", slow):
+                mock.patch.object(roadz, "PREFETCHED_WAIT_S", 0.0), mock.patch.object(lidarz, "kept_ok", slow):
             rz = provider(cache, files=None)
             t0 = _t.monotonic()
             got = rz.gap_answers([KEY])[KEY]
@@ -601,7 +601,8 @@ class ProductTest(unittest.TestCase):
         """A planning process of a server run (the prefetch reads the lidar; nothing on disk yet) takes the CDN's
         answer for the run instead of the rule (gap_answers), without a point-cloud read."""
         _got, rec, ikey = self.measured()
-        with mock.patch.dict(os.environ, {roadz.PREFETCH_ENV: "1"}), mock.patch.object(roadz, "PREFETCH_ON", True):
+        with mock.patch.dict(os.environ, {roadz.PREFETCH_ENV: "1"}), mock.patch.object(roadz, "PREFETCH_ON", True), \
+                mock.patch.object(roadz, "PREFETCHED_WAIT_S", 0.0):
             with mock.patch.dict(os.environ, {"BNGE_LIDARZ": "off", "BNGE_ROADZ_SESSION": "rule"}):
                 rz = provider(self.cache(), files=self.files)
                 self.assertIsNone(rz.gap_answers([KEY])[KEY], "without it: the rule for the run")

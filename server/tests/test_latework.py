@@ -48,6 +48,9 @@ class PrefetchedGapsTest(unittest.TestCase):
         p = mock.patch.object(roadz, "sources_at", lambda la, lo, lidar=None: ["lidar"])
         p.start()
         self.addCleanup(p.stop)
+        p = mock.patch.object(roadz, "PREFETCHED_WAIT_S", 0.0)     # (BNGE_LIDAR_PLAN_WAIT=0: test_lidar_plan_wait has it on)
+        p.start()
+        self.addCleanup(p.stop)
 
     def test_not_on_disk_the_rule_at_once_and_asked_for(self):
         rz = provider(self.tmp)
