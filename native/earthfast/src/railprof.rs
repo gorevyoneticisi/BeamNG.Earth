@@ -862,13 +862,24 @@ fn overs(parts: &Parts, kinds: &[u8], roads: &Parts, half: &[f64], margin: f64, 
         let pb = boxed(xy);
         for r in (0..roads.n()).filter(|&r| meet(&boxes[r], &pb)) {
             let w = roads.xy(r);
-            let near: Vec<usize> = (1..w.len()).filter(|&j| meet(&boxed(&w[j - 1..=j]), &pb)).collect();
+            let near: Vec<(usize, [f64; 4])> = (1..w.len()).map(|j| (j, boxed(&w[j - 1..=j])))
+                .filter(|(_, b)| meet(b, &pb)).collect();
+            if near.is_empty() {
+                continue;
+            }
             let mut s = 0.0f64;
             for i in 1..xy.len() {
                 let (a, b) = (xy[i - 1], xy[i]);
                 let u = [b[0] - a[0], b[1] - a[1]];
                 let lu = u[0].dhypot(u[1]);
-                for &j in &near {
+                // (a road's segment away from this one crosses it nowhere; SLACK: past any rounding of t and q. Every
+                // pair of a long viaduct's and its roads' segments was worked out: 17 s of a Yokohama cell, 2026-12-23)
+                const SLACK: f64 = 1e-3;
+                let ab = [a[0].min(b[0]) - SLACK, a[1].min(b[1]) - SLACK, a[0].max(b[0]) + SLACK, a[1].max(b[1]) + SLACK];
+                for &(j, ref wb) in &near {
+                    if !meet(wb, &ab) {
+                        continue;
+                    }
                     let (c, d) = (w[j - 1], w[j]);
                     let v = [d[0] - c[0], d[1] - c[1]];
                     let den = u[0] * v[1] - u[1] * v[0];

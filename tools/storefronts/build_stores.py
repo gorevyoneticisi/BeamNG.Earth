@@ -1,6 +1,7 @@
 import argparse
 import io
 import json
+import logging
 import struct
 import sys
 from pathlib import Path
@@ -405,7 +406,9 @@ def export_store(path, match, observations, out, *, entrance_direction=None, loc
     with NamedTemporaryFile(dir=out, delete=False) as staged:
         staged.write(glb)
     Path(staged.name).replace(out / filename)
-    print(identity.label, ident, center, len(triangles))
+    # (never printed: a name outside the console's code page, any Japanese shop on Windows, raised here and the shop
+    # just made was left out)
+    logging.getLogger("earthd.storefronts").debug("%s %s %s %d", identity.label, ident, center, len(triangles))
     return dict(
         storefront_source=path.name,
         **({"carhop_stalls": True} if carhop else {}),

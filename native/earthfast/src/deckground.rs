@@ -190,20 +190,46 @@ pub struct Fit {
     pub mask_m: f64,
 }
 
-fn masked(q: [f64; 2], masks: &[&Line], margin: f64) -> bool {
-    for m in masks {
-        let lim = m.half + margin;
-        let b = m.bbox();
-        if q[0] < b[0] - lim || q[0] > b[2] + lim || q[1] < b[1] - lim || q[1] > b[3] + lim {
-            continue;
-        }
-        let (_s, _d, dist) = m.project(q);
-        // (project measures past the ends along the end segments: the distance to the segments themselves)
-        if dist < lim {
-            return true;
-        }
+/// Another deck a sample may lie in: its line, how near counts (its half width and the margin) and its box out to that.
+struct Mask<'a> {
+    line: &'a Line,
+    lim: f64,
+    b: [f64; 4],
+}
+
+impl<'a> Mask<'a> {
+    fn new(line: &'a Line, margin: f64) -> Mask<'a> {
+        let (lim, b) = (line.half + margin, line.bbox());
+        Mask { line, lim, b: [b[0] - lim, b[1] - lim, b[2] + lim, b[3] + lim] }
     }
-    false
+
+    /// Whether q lies nearer than lim to one of the line's segments: Line::project's distance, without the segments
+    /// whose box is further off than that (SLACK: past any rounding of the distance).
+    fn holds(&self, q: [f64; 2]) -> bool {
+        const SLACK: f64 = 1e-3;
+        let r = self.lim + SLACK;
+        self.line.p.windows(2).any(|s| {
+            let (a, b) = (s[0], s[1]);
+            if q[0] < a[0].min(b[0]) - r || q[0] > a[0].max(b[0]) + r || q[1] < a[1].min(b[1]) - r
+                || q[1] > a[1].max(b[1]) + r {
+                return false;
+            }
+            let (vx, vy) = (b[0] - a[0], b[1] - a[1]);
+            let l2 = vx * vx + vy * vy;
+            if l2 < 1e-18 {
+                return false;
+            }
+            let t = (((q[0] - a[0]) * vx + (q[1] - a[1]) * vy) / l2).max(0.0).min(1.0);
+            let (cx, cy) = (a[0] + t * vx - q[0], a[1] + t * vy - q[1]);
+            (cx * cx + cy * cy).sqrt() < self.lim
+        })
+    }
+}
+
+/// Whether q lies inside one of the masks. (The boxes made once per deck fitted, not at every sample: that was most of a
+/// central Yokohama cell's planning, 2026-12-23.)
+fn masked(q: [f64; 2], masks: &[Mask]) -> bool {
+    masks.iter().any(|m| !(q[0] < m.b[0] || q[0] > m.b[2] || q[1] < m.b[1] || q[1] > m.b[3]) && m.holds(q))
 }
 
 /// The correction of one deck from its stations' samples z (Probe::points' order, per station), the other decks
@@ -223,7 +249,7 @@ pub fn fit_deck(line: &Line, probe: &Probe, fit: &Fit, z: &[f64], masks: &[&Line
     let mut foot = vec![[usize::MAX; 2]; ns];
     let mut valid: Vec<Vec<bool>> = Vec::with_capacity(ns);
     // (a mask's own copy of this deck: the same line; never counted, a sample past its edge is not inside it anyway)
-    let others: Vec<&Line> = masks.iter().copied().filter(|m| !(m.p == line.p)).collect();
+    let others: Vec<Mask> = masks.iter().filter(|m| !(m.p == line.p)).map(|m| Mask::new(m, fit.mask_m)).collect();
     for (i, &s) in st.iter().enumerate() {
         pts.clear();
         probe.points(line, s, &mut pts);
@@ -239,7 +265,7 @@ pub fn fit_deck(line: &Line, probe: &Probe, fit: &Fit, z: &[f64], masks: &[&Line
             if line.half + o > probe.reach {
                 return false;
             }
-            !masked(pts[j], &others, fit.mask_m)
+            !masked(pts[j], &others)
         }).collect();
         let zc = zs[0];
         if ok[0] {
@@ -570,6 +596,47 @@ mod tests {
             pr.points(line, s, &mut pts);
         }
         pts.iter().map(|q| ground(q[0], q[1])).collect()
+    }
+
+    /// masked as it was: every mask's box and every segment of it, at every sample.
+    fn masked_all(q: [f64; 2], masks: &[&Line], margin: f64) -> bool {
+        masks.iter().any(|m| {
+            let (lim, b) = (m.half + margin, m.bbox());
+            !(q[0] < b[0] - lim || q[0] > b[2] + lim || q[1] < b[1] - lim || q[1] > b[3] + lim) && m.project(q).2 < lim
+        })
+    }
+
+    #[test]
+    fn masks_near_a_sample_answer_as_all_of_them() {
+        let mut seed = 7u64;
+        let mut r = |a: f64, b: f64| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            a + (b - a) * ((seed >> 33) as f64 / (1u64 << 31) as f64)
+        };
+        let lines: Vec<Line> = (0..30).map(|i| {
+            let mut q = [r(0.0, 400.0), r(0.0, 400.0)];
+            let p = (0..2 + i % 9).map(|k| {
+                if k % 4 != 3 {     // (a repeated point: a segment without a length)
+                    q = [q[0] + r(-30.0, 30.0), q[1] + r(-30.0, 30.0)];
+                }
+                q
+            }).collect();
+            Line::new(p, r(1.0, 9.0))
+        }).collect();
+        let refs: Vec<&Line> = lines.iter().collect();
+        let mut inside = 0;
+        for k in 0..6000 {
+            let ms = &refs[k % 20..k % 20 + 1 + k % 10];
+            let made: Vec<Mask> = ms.iter().map(|m| Mask::new(m, 1.5)).collect();
+            let mut q = [r(-30.0, 430.0), r(-30.0, 430.0)];
+            if k % 3 == 0 {         // (at the very edge of a segment's reach)
+                let l = ms[0];
+                q = [l.p[0][0] + (l.half + 1.5) * if k % 2 == 0 { 1.0 } else { -1.0 }, l.p[0][1]];
+            }
+            assert_eq!(masked(q, &made), masked_all(q, ms, 1.5), "{q:?}");
+            inside += masked(q, &made) as usize;
+        }
+        assert!(inside > 100 && inside < 5900, "{inside}");
     }
 
     fn deck() -> Line {

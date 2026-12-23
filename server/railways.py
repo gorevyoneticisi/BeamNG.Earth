@@ -545,6 +545,20 @@ def limit_near(limits, pt):
     return any(len(xy) >= 2 and float(roads._seg_dist(p, xy[:-1], xy[1:]).min()) <= LIMIT_NEAR_M for xy, _h in limits)
 
 
+def limits_by_point(limits, pts):
+    """Per point of pts (n, 2): the heights of the limits [(xy, m)] that pass near it (limit_near), in their order; only
+    those whose box comes that near are measured."""
+    limits = [(xy, h) for xy, h in limits if len(xy) >= 2]
+    pts = np.asarray(pts, np.float64)[:, :2]
+    if not limits:
+        return [[] for _ in pts]
+    r = LIMIT_NEAR_M + 0.01         # (0.01: past any rounding of the distances)
+    lo = np.array([np.min(xy, axis=0)[:2] for xy, _h in limits]) - r
+    hi = np.array([np.max(xy, axis=0)[:2] for xy, _h in limits]) + r
+    return [[limits[k][1] for k in np.flatnonzero(((lo <= p) & (p <= hi)).all(axis=1)).tolist()
+             if limit_near(limits[k:k + 1], p)] for p in pts]
+
+
 def level_bridges(frame, cells, rails, reach_box):
     """rails with each short bridge part over a road on level ground (level_bridge) made a ground part: the road then
     crosses it at grade (a level crossing) instead of being dug under it."""
@@ -1284,10 +1298,8 @@ def clear_roads(frame, cells, box, rails, ground, zb, reach=REACH_M):
                                                     [float(h) for _ln, h in ways], DECK_HALF_M, OVER_ROAD_OUT_M)
     if not part:
         return zb
-    limits = height_limits(frame, cells)
     need = []
-    for p in pts[::3]:
-        low = [h for xyl, h in limits if limit_near([(xyl, h)], p)]
+    for low in limits_by_point(height_limits(frame, cells), pts[::3]):
         need.append(min([OVER_ROAD_CLEAR_M] + [h + OVER_LIMIT_SPARE_M for h in low]) + DECK_D - BALLAST_H)
     road_z = np.ascontiguousarray(np.asarray(ground(pts), np.float64).ravel())
     return fast._ef.rail_deck_room(xy, off, np.ascontiguousarray(zb, np.float64), part, arc, side, road_z, need,

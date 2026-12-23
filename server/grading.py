@@ -5869,7 +5869,7 @@ class _Planner:
         g = 2.0 * r / 111320.0
         gl = g / max(0.05, dmath.cos(math.radians(min(89.0, float(np.abs(bla).max()) + g))))
         box = np.array([bla.min() - g, blo.min() - gl, bla.max() + g, blo.max() + gl])
-        return (box, off, xy, half, soff, rows)
+        return _DeckPack((box, off, xy, half, soff, rows))
 
     def _cell_deck_patches(self, key):
         """[(deck key, line (k, 2), half width, rows (m, 6))] of the corrected decks within reach of cell key's box,
@@ -6023,7 +6023,10 @@ class _Planner:
         else:
             ei, ni = e[inside], n[inside]
         import fast
-        got = fast.deck_ground_apply(ei, ni, np.asarray(z, np.float64)[inside], *pack[1:], DECK_GROUND_BLEND_M,
+        parts = _decks_reaching(pack, ei, ni)
+        if parts is None:
+            return z
+        got = fast.deck_ground_apply(ei, ni, np.asarray(z, np.float64)[inside], *parts, DECK_GROUND_BLEND_M,
                                      DECK_GROUND_END_M)
         if got is None:
             return z
@@ -9263,6 +9266,42 @@ def _grade_points_today(px, py, base, pack, lift, out, box=None):
                                  float(SIDE_FADE_M), float(SHARP_STEP_M), float(YIELD_RAMP_M), float(RANK_SIDE_FADE_M),
                                  float(RANK_HEIGHT_FADE_M), float(ABUT_UNDER_GRADE),
                                  np.ascontiguousarray(ABD, f64), delta)
+
+
+class _DeckPack(tuple):
+    """_Planner._pack_of's arrays; reach: each deck's box out to where it changes nothing (made at its first use)."""
+    reach = None
+
+
+def _decks_reaching(pack, e, n):
+    """pack's (off, xy, half, soff, rows) of only the decks whose box meets the points' (e, n), in their order, or None
+    without any: earthfast's deck_ground_apply passes over the others anyway, but it builds each deck's table first,
+    and a tunnel's portals ask point by point (each point rebuilt every deck of central Yokohama, 2026-12-23)."""
+    _box, off, xy, half, soff, rows = pack
+    if len(half) < 2 or not len(e):
+        return pack[1:]
+    e0, e1, n0, n1 = float(np.min(e)), float(np.max(e)), float(np.min(n)), float(np.max(n))
+    if not (math.isfinite(e0 + e1) and math.isfinite(n0 + n1)):
+        return pack[1:]
+    bx = getattr(pack, "reach", None)
+    if bx is None:
+        bx = np.zeros((len(half), 4))
+        for i in range(len(half)):
+            ln, r = xy[off[i]:off[i + 1]], rows[soff[i]:soff[i + 1]]
+            o = float(half[i]) + max(0.0, float(r[:, 3:5].max()) if len(r) else 0.0)
+            o += DECK_GROUND_BLEND_M + DECK_GROUND_END_M + 1.0
+            bx[i] = (*(ln.min(0) - o), *(ln.max(0) + o)) if len(ln) else (np.inf, np.inf, -np.inf, -np.inf)
+        if isinstance(pack, _DeckPack):
+            pack.reach = bx
+    at = np.flatnonzero((bx[:, 0] <= e1) & (bx[:, 2] >= e0) & (bx[:, 1] <= n1) & (bx[:, 3] >= n0)).tolist()
+    if not at:
+        return None
+    if len(at) == len(half):
+        return pack[1:]
+    return (np.r_[0, np.cumsum([off[i + 1] - off[i] for i in at])].astype(np.int64),
+            np.ascontiguousarray(np.concatenate([xy[off[i]:off[i + 1]] for i in at]), np.float64), half[at],
+            np.r_[0, np.cumsum([soff[i + 1] - soff[i] for i in at])].astype(np.int64),
+            np.ascontiguousarray(np.concatenate([rows[soff[i]:soff[i + 1]] for i in at]), np.float64))
 
 
 def _line_boxes(lines):

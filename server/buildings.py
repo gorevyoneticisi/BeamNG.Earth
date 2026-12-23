@@ -4290,24 +4290,43 @@ def rail_lines(frame, road_layers, x0, y0, margin=50.0, size=256.0):
     return out
 
 
+class RailSegments:
+    """The segments of rail_lines' lines in one table with their boxes, for on_rail_bed's many footprints."""
+    __slots__ = ("a", "b", "lo", "hi")
+
+    def __init__(self, rails_xy):
+        xy = [np.asarray(ln, np.float64) for ln in rails_xy if len(ln) >= 2]
+        self.a = np.concatenate([ln[:-1] for ln in xy]) if xy else np.zeros((0, 2))
+        self.b = np.concatenate([ln[1:] for ln in xy]) if xy else np.zeros((0, 2))
+        self.lo, self.hi = np.minimum(self.a, self.b), np.maximum(self.a, self.b)
+
+    def near(self, ring, reach):
+        """[one line per segment (2, 2)...] as arrays (a, b): those whose box comes within reach of ring's box."""
+        lo, hi = ring.min(0) - reach, ring.max(0) + reach
+        at = np.flatnonzero((self.hi[:, 0] >= lo[0]) & (self.lo[:, 0] <= hi[0]) & (self.hi[:, 1] >= lo[1])
+                            & (self.lo[:, 1] <= hi[1]))
+        return self.a[at], self.b[at]
+
+
 def on_rail_bed(ring, rails_xy, step=1.0):
-    """Whether footprint ring (k, 2) reaches RAIL_BED_CLEAR_M of a track: its outline sampled every step m, and its
-    centre."""
+    """Whether footprint ring (k, 2) reaches RAIL_BED_CLEAR_M of a track (rails_xy: rail_lines' lines, or their
+    RailSegments): its outline sampled every step m, and its centre. Only the segments near it are measured: every
+    sample against every segment of the rails round a Yokohama tile was a third of a road process (2026-12-23)."""
     if not rails_xy:
         return False
+    segs = rails_xy if isinstance(rails_xy, RailSegments) else RailSegments(rails_xy)
+    a, b = segs.near(ring, RAIL_BED_CLEAR_M + 0.01)     # (0.01: past any rounding of the distances below)
+    if not len(a):
+        return False
     pts = [ring.mean(0)[None]]
-    for a, b in zip(ring, np.roll(ring, -1, axis=0)):
-        n = max(1, int(np.ceil(float(dnp.hypot(*(b - a))) / step)))
-        pts.append(a + (b - a) * (np.arange(n) / n)[:, None])
+    for p, q in zip(ring, np.roll(ring, -1, axis=0)):
+        n = max(1, int(np.ceil(float(dnp.hypot(*(q - p))) / step)))
+        pts.append(p + (q - p) * (np.arange(n) / n)[:, None])
     allp = np.vstack(pts)
-    for ln in rails_xy:
-        a, b = ln[:-1], ln[1:]
-        d = b - a
-        t = np.clip(((allp[:, None, :] - a[None]) * d[None]).sum(2) / np.maximum((d * d).sum(1), 1e-12)[None], 0.0, 1.0)
-        q = a[None] + t[:, :, None] * d[None]
-        if float(dnp.hypot(*(q - allp[:, None, :]).transpose(2, 0, 1)).min()) <= RAIL_BED_CLEAR_M:
-            return True
-    return False
+    d = b - a
+    t = np.clip(((allp[:, None, :] - a[None]) * d[None]).sum(2) / np.maximum((d * d).sum(1), 1e-12)[None], 0.0, 1.0)
+    q = a[None] + t[:, :, None] * d[None]
+    return float(dnp.hypot(*(q - allp[:, None, :]).transpose(2, 0, 1)).min()) <= RAIL_BED_CLEAR_M
 
 
 PASSAGE_W = 11.0           # m: the passage a bridge's road takes through its tower (Tower Bridge: 2 lanes + walks) ...
@@ -5884,6 +5903,8 @@ def tile_buildings(frame, x0, y0, x1, y1, layers, elev, water=None, part_layers=
     # building id -> [(ring in the anchor frame, (own height, bottom), own attrs)]
     parts_of = _PartsOf(frame, part_layers, col_idx if col_idx is not None and col_idx.c is not None else None)
     nyc_idx = nyc.index() if nyc is not None else None
+    if rails_xy:
+        rails_xy = RailSegments(rails_xy)       # (one table for all the footprints: on_rail_bed)
     seen = set()
     turbines = None                             # (turbine_points, looked up at the first building)
     # the decks' and the tunnels' floors at their heights (decks): a building such a floor runs through gets its way at
