@@ -65,6 +65,35 @@ class NearOnly(unittest.TestCase):
         self.assertTrue(20 < sum(map(bool, want)) < 390)
         self.assertEqual(railways.limits_by_point([], pts[:2]), [[], []])
 
+    def test_the_reach_of_a_deck_corrected_in_part(self):
+        """A long deck with a weight at a few stations changes no ground past _deck_reach, bends and repeated points or
+        not, and most of its box is past it."""
+        r = np.random.default_rng(1)
+        some = past = 0
+        for t in range(600):
+            k, turn = int(r.integers(2, 25)), (0.05, 0.6, 1.0, 2.5)[t % 4]
+            h, step = np.cumsum(r.uniform(-turn, turn, k)) + r.uniform(0, 6), r.uniform(1, 40, k)
+            step[r.random(k) < 0.02] = 0.0
+            line = np.ascontiguousarray(np.cumsum(np.c_[step * np.cos(h), step * np.sin(h)], 0) + r.uniform(-9e3, 9e3, 2))
+            m, a = int(r.integers(1, 14)), int(r.integers(0, 14))
+            rows = np.zeros((m, 6))
+            rows[:, 0] = np.linspace(0, np.hypot(*np.diff(line, axis=0).T).sum(), m)
+            rows[:, 1:3] = 1.0
+            rows[:, 3:5] = r.uniform(5, 30, (m, 2))
+            rows[a:a + 3, 5] = r.uniform(0.1, 1)
+            p = r.uniform(line.min(0) - 45, line.max(0) + 45, (400, 2))
+            e, n, z = p[:, 0].copy(), p[:, 1].copy(), np.full(400, 50.0)
+            got = fast.deck_ground_apply(e, n, z, np.array([0, k], np.int64), line, np.array([5.0]),
+                                         np.array([0, m], np.int64), rows, grading.DECK_GROUND_BLEND_M,
+                                         grading.DECK_GROUND_END_M)
+            b = grading._deck_reach(line, 5.0, rows)
+            far = (e < b[0]) | (e > b[2]) | (n < b[1]) | (n > b[3])
+            past += int(far.sum())
+            if got is not None:
+                some += int((got != z).sum())
+                self.assertTrue((got == z)[far].all(), t)
+        self.assertTrue(some > 5000 and past > 20000, (some, past))
+
     def test_ground_against_the_decks(self):
         r = np.random.default_rng(5)
         act = []

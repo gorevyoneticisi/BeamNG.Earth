@@ -9415,6 +9415,50 @@ class _DeckPack(tuple):
     reach = None
 
 
+def _deck_reach(ln, half, r):
+    """[min e, min n, max e, max n] past which a corrected deck (line ln (k, 2), stations r (m, 6)) changes nothing: the box
+    of its line from the station before the first with a weight to the one after the last (a viaduct of 2 km corrected
+    over one pier stretch was measured at every point under all of it: 91 % of a Yokohama cell's), out to its feet, the
+    blend and the end. A point whose nearest place on the line is a bend of turn t lies up to 1 / cos t times as far off
+    as its distance across it says (deckground.rs' project), so the feet are taken that much further out, and a line
+    with a sharp bend (60 degrees) keeps its whole box. Pure."""
+    if not len(ln):
+        return np.inf, np.inf, -np.inf, -np.inf
+    o = float(half) + max(0.0, float(r[:, 3:5].max()) if len(r) else 0.0) + DECK_GROUND_BLEND_M
+    end = DECK_GROUND_END_M + 1.0
+    lo, hi = ln.min(0) - (o + end), ln.max(0) + (o + end)
+    on = np.flatnonzero(r[:, 5] > 0.0)
+    if len(r) < 2 or len(ln) < 2:
+        return *lo, *hi
+    if not len(on):
+        return np.inf, np.inf, -np.inf, -np.inf
+    d = np.diff(ln, axis=0)
+    sl = np.sqrt((d * d).sum(1))
+    if not float(sl.min()) > 1e-6:      # (a repeated point: at an end, project takes no point as past that end)
+        return *lo, *hi
+    u = d / sl[:, None]
+    c = float((u[1:] * u[:-1]).sum(1).min()) if len(u) > 1 else 1.0
+    if not c > 0.5:
+        return *lo, *hi
+    s = np.r_[0.0, np.cumsum(sl)]
+    # (the first and last stations' own weights hold on to the line's ends)
+    s0 = float(r[on[0] - 1, 0]) - 0.01 if on[0] > 0 else 0.0
+    s1 = float(r[on[-1] + 1, 0]) + 0.01 if on[-1] < len(r) - 1 else float(s[-1])
+    a = min(max(int(np.searchsorted(s, s0, "right")) - 1, 0), len(s) - 2)
+    b = min(int(np.searchsorted(s, s1, "left")), len(s) - 1)
+    # (the ends' points on the line, the whole vertices between them)
+    q = np.concatenate([[_at_arc(ln, s, a, s0)], ln[a + 1:b], [_at_arc(ln, s, max(b - 1, 0), s1)]])
+    o = o / c + end
+    return *np.maximum(lo, q.min(0) - o), *np.minimum(hi, q.max(0) + o)
+
+
+def _at_arc(ln, s, k, at):
+    """The point at arc at of line ln's segment k (s: its vertices' arcs), held to the segment."""
+    w = s[k + 1] - s[k]
+    t = min(max((at - s[k]) / w, 0.0), 1.0) if w > 0.0 else 0.0
+    return ln[k] + t * (ln[k + 1] - ln[k])
+
+
 def _decks_reaching(pack, e, n):
     """pack's (off, xy, half, soff, rows) of only the decks whose box meets the points' (e, n), in their order, or None
     without any: earthfast's deck_ground_apply passes over the others anyway, but it builds each deck's table first,
@@ -9427,12 +9471,8 @@ def _decks_reaching(pack, e, n):
         return pack[1:]
     bx = getattr(pack, "reach", None)
     if bx is None:
-        bx = np.zeros((len(half), 4))
-        for i in range(len(half)):
-            ln, r = xy[off[i]:off[i + 1]], rows[soff[i]:soff[i + 1]]
-            o = float(half[i]) + max(0.0, float(r[:, 3:5].max()) if len(r) else 0.0)
-            o += DECK_GROUND_BLEND_M + DECK_GROUND_END_M + 1.0
-            bx[i] = (*(ln.min(0) - o), *(ln.max(0) + o)) if len(ln) else (np.inf, np.inf, -np.inf, -np.inf)
+        bx = np.array([_deck_reach(xy[off[i]:off[i + 1]], float(half[i]), rows[soff[i]:soff[i + 1]])
+                       for i in range(len(half))], np.float64).reshape(-1, 4)
         if isinstance(pack, _DeckPack):
             pack.reach = bx
     at = np.flatnonzero((bx[:, 0] <= e1) & (bx[:, 2] >= e0) & (bx[:, 1] <= n1) & (bx[:, 3] >= n0)).tolist()

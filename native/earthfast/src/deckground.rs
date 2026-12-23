@@ -474,6 +474,48 @@ pub fn lowering(q: [f64; 2], base: f64, lines: &[&Line], patches: &[&Patch], box
     best
 }
 
+/// The box past which patch p of line changes nothing: the line's from the station before the first with a weight to the
+/// one after the last (a viaduct corrected over one stretch was projected on at every point under all of it: 11 times
+/// what a Yokohama cell needs), out to the feet, the blend and the end. A point nearest to a bend of turn t lies up to
+/// 1 / cos t times as far off as its signed distance (Line::project) says: the feet are taken that much further out, and a
+/// line with a bend of 60 degrees or more keeps its whole box.
+pub fn reach_box(line: &Line, p: &Patch, blend: f64, end: f64) -> [f64; 4] {
+    let b = line.bbox();
+    let o = p.ol.iter().chain(p.or.iter()).fold(0.0f64, |a, &v| a.max(v)) + blend;
+    let whole = [b[0] - (o + end), b[1] - (o + end), b[2] + (o + end), b[3] + (o + end)];
+    let (n, m) = (p.s.len(), line.p.len());
+    if n < 2 || m < 2 {
+        return whole;
+    }
+    let (first, last) = match (p.w.iter().position(|&w| w > 0.0), p.w.iter().rposition(|&w| w > 0.0)) {
+        (Some(a), Some(b)) => (a, b),
+        _ => return [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY],
+    };
+    let (mut c, mut before) = (1.0f64, None::<[f64; 2]>);
+    for w in line.p.windows(2) {
+        let v = [w[1][0] - w[0][0], w[1][1] - w[0][1]];
+        if !(v[0] * v[0] + v[1] * v[1] > 1e-12) {
+            return whole;       // (a repeated point: at an end, project takes no point as past that end)
+        }
+        let u = unit(v);
+        if let Some(q) = before {
+            c = c.min(q[0] * u[0] + q[1] * u[1]);
+        }
+        before = Some(u);
+    }
+    if !(c > 0.5) {
+        return whole;
+    }
+    // (the first and last stations' own weights hold on to the line's ends)
+    let s0 = if first > 0 { p.s[first - 1] - 0.01 } else { 0.0 };
+    let s1 = if last + 1 < n { p.s[last + 1] + 0.01 } else { line.length() };
+    let ends = [line.at(s0).0, line.at(s1).0];
+    let inner = (0..m).filter(|&i| line.arc[i] >= s0 && line.arc[i] <= s1).map(|i| line.p[i]);
+    let q = box_of(ends.into_iter().chain(inner));
+    let r = o / c + end + 1e-3;
+    [whole[0].max(q[0] - r), whole[1].max(q[1] - r), whole[2].min(q[2] + r), whole[3].min(q[3] + r)]
+}
+
 /// lowering at every point (e, n) of a finite base, set(point, lowering) where there is one. The points come in runs (a
 /// road's line, a raster's row): the decks whose box a run of them meets are found once for the run, and only those are
 /// asked about its points (every point asked every deck of a city's cell).
@@ -643,11 +685,7 @@ pub fn deck_ground_apply<'py>(py: Python<'py>, e: PyReadonlyArray1<'py, f64>, n:
         p
     }).collect();
     let out: Option<Vec<f64>> = py.detach(|| {
-        let boxes: Vec<[f64; 4]> = lines.iter().zip(patches.iter()).map(|(l, p)| {
-            let b = l.bbox();
-            let o = p.ol.iter().chain(p.or.iter()).fold(0.0f64, |a, &v| a.max(v)) + blend + end;
-            [b[0] - o, b[1] - o, b[2] + o, b[3] + o]
-        }).collect();
+        let boxes: Vec<[f64; 4]> = lines.iter().zip(patches.iter()).map(|(l, p)| reach_box(l, p, blend, end)).collect();
         let mut out: Option<Vec<f64>> = None;
         lowerings(e, nn, base, &lines, &patches, &boxes, blend, end, |i, low| {
             out.get_or_insert_with(|| base.to_vec())[i] = base[i] - low;
@@ -756,6 +794,50 @@ mod tests {
                            (all.1.to_bits(), all.2.to_bits(), all.0.sqrt().to_bits()), "{k} {i}");
             }
         }
+    }
+
+    #[test]
+    fn nothing_is_lowered_past_a_patch_s_reach() {
+        let mut seed = 3u64;
+        let mut r = |a: f64, b: f64| {
+            seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+            a + (b - a) * ((seed >> 33) as f64 / (1u64 << 31) as f64)
+        };
+        let (mut some, mut spared) = (0, 0);
+        for k in 0..300 {
+            let (mut q, mut u) = ([r(-9e3, 9e3), r(-9e3, 9e3)], r(0.0, 6.0));
+            let turn = [0.05, 0.6, 1.0, 2.5][k % 4];        // (the last two: bends that keep the whole box)
+            let p: Vec<[f64; 2]> = (0..2 + k % 30).map(|i| {
+                u += r(-turn, turn);
+                if i % 7 != 6 || k % 3 != 0 {   // (now and then a repeated point: the whole box)
+                    let l = r(1.0, 40.0);
+                    q = [q[0] + l * u.dcos(), q[1] + l * u.dsin()];
+                }
+                q
+            }).collect();
+            let l = Line::new(p, 5.0);
+            let n = 1 + k % 12;
+            let (a, b) = (k % 5, k % 5 + 1 + k % 3);
+            let pt = Patch {
+                s: (0..n).map(|i| if n == 1 { 0.0 } else { l.length() * i as f64 / (n - 1) as f64 }).collect(),
+                zl: vec![1.0; n], zr: vec![2.0; n], ol: (0..n).map(|_| r(5.0, 30.0)).collect(),
+                or: (0..n).map(|_| r(5.0, 30.0)).collect(),
+                w: (0..n).map(|i| if i >= a && i < b { r(0.1, 1.0) } else { 0.0 }).collect(),
+            };
+            let bx = l.bbox();
+            let o = pt.ol.iter().chain(pt.or.iter()).fold(0.0f64, |a, &v| a.max(v)) + 7.0;
+            let whole = [bx[0] - o, bx[1] - o, bx[2] + o, bx[3] + o];
+            let reach = reach_box(&l, &pt, 4.0, 3.0);
+            for _ in 0..400 {
+                let at = [r(whole[0], whole[2]), r(whole[1], whole[3])];
+                let was = lowering(at, 50.0, &[&l], &[&pt], &[whole], 4.0, 3.0);
+                let now = lowering(at, 50.0, &[&l], &[&pt], &[reach], 4.0, 3.0);
+                assert_eq!(was.to_bits(), now.to_bits(), "{k} {at:?}");
+                some += (was > 0.0) as usize;
+                spared += !boxes_meet(&[at[0], at[1], at[0], at[1]], &reach) as usize;
+            }
+        }
+        assert!(some > 1000 && spared > 5000, "{some} {spared}");
     }
 
     #[test]
