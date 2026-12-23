@@ -271,6 +271,8 @@ ENV_INVENTORY = {
     "BNGE_PIL_JPEG": (ROUTE, "fast.photo_jpeg: which encoder writes the same bytes (checked at its first use)"),
     "BNGE_SHAREDMEM": (ROUTE, "sharedmem: arrays held once for all processes, the same bytes either way"),
     "BNGE_TIGHT_PROCS": (ROUTE, "budget.tight: fewer worker processes under a low limit"),
+    "BNGE_XY_MEMO_MB": (ROUTE, "mapgeom: converted coordinates kept, the same bits when made again"),
+    "BNGE_PLANSET_HOT_MB": (ROUTE, "plansetmem: plan sets kept whole, the same bits from their short form"),
     "BNGE_SHARE_BPS": (ROUTE, "mpshare: send rate"),
     "BNGE_SHARE_PREFETCH_M": (ROUTE, "mpshare: which cells are asked for"),
     "BNGE_SHARE_WAIT_S": (ROUTE, "mpshare: a wait for a cell coming"),
@@ -439,7 +441,8 @@ NEW_ROUTE = frozenset({"BNGE_LIVE_LATE", "BNGE_LATE_PROCS", "BNGE_ROAD_SLOTS", "
                        "BNGE_LOCKS_LOCAL", "BNGE_XPROC_LOCAL", "BNGE_XPROC_ROOT", "BNGE_DEC_STATS",
                        "BNGE_CACHE_WALK_BACKGROUND", "BNGE_HK_BUILDINGS_WAIT", "BNGE_RANGE_MAP",
                        "BNGE_VEG_PROCESSES", "BNGE_HK_LAMPS_WAIT", "BNGE_SOURCE_ID",
-                       "BNGE_SHAREDMEM", "BNGE_PIL_JPEG", "BNGE_TIGHT_PROCS"})  # (BeamNG.Earth-Merged)
+                       "BNGE_SHAREDMEM", "BNGE_PIL_JPEG", "BNGE_TIGHT_PROCS", "BNGE_XY_MEMO_MB",
+                       "BNGE_PLANSET_HOT_MB"})  # (BeamNG.Earth-Merged)
 # 1.11.0's _ENV_IGNORED (v1.11.0-beta, a335e9730), frozen: the rest of the set must stay exactly this.
 A335_IGNORED = frozenset({
     "BNGE_AHEAD_BATCH", "BNGE_BAKE_FETCH", "BNGE_BLOCKCACHE", "BNGE_BLOCKCACHE_MB", "BNGE_BLOCK_NOTE_LOG", "BNGE_BUDGET",

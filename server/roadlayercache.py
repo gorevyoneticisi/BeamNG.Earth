@@ -145,8 +145,11 @@ def decode(arrays, meta, copy=True):
     for k in meta["attrs"]:
         if k in meta["objs"]:
             o = meta["objs"][k]
-            col = np.full(int(o["n"]), None, object)
-            fast._ef.road_cache_items(col, o["at"], o["v"], _array_value)
+            if len(o["at"]):
+                col = np.full(int(o["n"]), None, object)
+                fast._ef.road_cache_items(col, o["at"], o["v"], _array_value)
+            else:
+                col = mapgeom.none_column(int(o["n"]))
             f.attrs[k] = col
         else:
             f.attrs[k] = own("a." + k)

@@ -7863,10 +7863,8 @@ class _Planner:
             self._plan_missing(keys)
         mk = (tuple(sorted(str(k) for k in keys)), bool(roads_only))
         memo = self.__dict__.setdefault("_plan_sets", {})
-        with self.lock:
-            hit = memo.pop(mk, None)
-            if hit is not None:
-                memo[mk] = hit          # (the last read, the last dropped)
+        import plansetmem
+        hit = plansetmem.read(memo, mk, self.lock)
         if hit is not None:
             self._short_read(keys)
             return hit
@@ -7901,6 +7899,7 @@ class _Planner:
                 if len(memo) >= PLAN_SETS_MAX:
                     memo.pop(next(iter(memo)))
                 memo[mk] = out
+        plansetmem.shorten(memo, self.lock)
         return out
 
     def _pin_field(self, lat, lon, e, n, z, lift=ROAD_LIFT):

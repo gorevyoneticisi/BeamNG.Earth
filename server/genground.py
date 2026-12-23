@@ -187,6 +187,13 @@ _FIELDS_LOCK = threading.Lock()
 _fields_last = []           # [(key, x0, top, rows, cols, {name: array})]
 
 
+def clear_memory():
+    """The last block's fields let go (budget.register_shed): ~45 MB of arrays and the land cover they were read from;
+    the next block computes its whole square."""
+    with _FIELDS_LOCK:
+        _fields_last.clear()
+
+
 def _fields_rect(frame, x0, top, t, rows, cols, surface):
     lat, lon, mx, my = _grid_rect(frame, x0, top, t, rows, cols)
     complete = True
