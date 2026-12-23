@@ -193,6 +193,8 @@ def desktop_sizes(limit=None):
 # out (Miami, 2026-12-22). BNGE_TIGHT_PROCS=off: as before
 TIGHT_MB = 10 * 1024
 TIGHT_ROAD_PROCESSES = 3
+TIGHT_FIN_MB = 64           # the finished imagery's memory (SMALL_FIN_MB above) in each process that renders textures:
+                            # ~230 MB of it on a desktop, all of it on disk too
 
 
 def tight():
@@ -488,6 +490,10 @@ def apply(is_small=None):
             import mapdata
             dem.MEM_TILES = min(dem.MEM_TILES, sizes[0])
             mapdata.MEM_MB = max(sizes[1], SMALL_MAPDATA_MB)    # (the limit's: 384 at the 24 GB cap; never below the small tier's)
+        if tight():
+            import imagery
+            imagery.MEM_FINISHED_MB = min(imagery.MEM_FINISHED_MB, TIGHT_FIN_MB)
+            imagery.MEM_DECODED = min(imagery.MEM_DECODED, SMALL_FIN_DECODED)
         import dem
         if dem.MIRROR_ZSTD:     # (a packed mirror's tiles are each process's own: dem.PACKED_MEM_TILES)
             dem.MEM_TILES = min(dem.MEM_TILES, dem.PACKED_MEM_TILES)
