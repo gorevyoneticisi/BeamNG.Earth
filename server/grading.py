@@ -5695,24 +5695,40 @@ class _Planner:
         missing). seen, a dict: where the read was short of anything (a cell faulted, missing or short), filled with
         {key: (faults, lidar rule faults)} of the whole read for EVERY deck found (for _deck_patches(decks, seen)): which
         cell's copy of a deck is found, and so its home and its line, depends on every cell read (a short cell may have
-        left out the copy a clean read takes first), tq428."""
+        left out the copy a clean read takes first), tq428. The dict is kept with the cells' rows it was made from, and
+        handed out again while every cell still gives those very rows (read, and short, anew each time): callers must
+        not change it."""
         import revisit
-        out, short = {}, False
+        got, short = [], False
         with revisit.scope() as read:       # (the outer scopes count it too)
             if ENU_AHEAD_ON:
                 self._enu_ahead(keys)
             for k in keys:
                 rows = self._deck_rows_of(k)
-                if rows is None:
-                    short = True
-                    continue
-                for key, line, half in rows:
-                    out.setdefault(key, (line, half))
+                short = short or rows is None
+                got.append(rows)
             if short:       # (a cell's decks left out, also one that failed a moment ago and is not asked again yet:
                 revisit.fault(here=True)    # who reads these, with or without any deck in them, is short of that cell)
+        mk = tuple(str(k) for k in keys)
+        memo = self.__dict__.setdefault("_dg_in", OrderedDict())
+        with self.lock:
+            kept = memo.get(mk)
+            if kept is not None:
+                memo.move_to_end(mk)
+        if kept is not None and all(a is b for a, b in zip(kept[0], got)):
+            out = kept[1]
+        else:
+            out = {}
+            for rows in got:
+                for key, line, half in rows or ():
+                    out.setdefault(key, (line, half))
+            with self.lock:
+                memo[mk] = (got, out)
+                memo.move_to_end(mk)
+                while len(memo) > DECK_GROUND_PACKS_KEPT:
+                    memo.popitem(last=False)
         if seen is not None and (read.n or read.lidar):
-            for key in out:
-                seen[key] = (read.n, read.lidar)
+            seen.update(dict.fromkeys(out, (read.n, read.lidar)))
         return out, short
 
     def _deck_rows_of(self, k):
@@ -6118,10 +6134,7 @@ class _Planner:
         hit = np.flatnonzero((boxes[:, 2] >= e.min() - r) & (boxes[:, 3] >= n.min() - r) & (boxes[:, 0] <= e.max() + r)
                              & (boxes[:, 1] <= n.max() + r))
         if len(hit) and len(e) > 1:     # (a deck within r of one of the points, not only of their box)
-            b = boxes[hit]
-            near = ((e[None, :] >= b[:, :1] - r) & (e[None, :] <= b[:, 2:3] + r) & (n[None, :] >= b[:, 1:2] - r)
-                    & (n[None, :] <= b[:, 3:4] + r)).any(axis=1)
-            hit = hit[near]
+            hit = hit[_boxes_hold(boxes[hit], e, n, r)]
         if not len(hit):
             return None
         mk = tuple(sorted(keys[i] for i in hit))
@@ -6161,7 +6174,9 @@ class _Planner:
     def _near_decks(self, keys, seen=None):
         """(deck keys, [(line, half width)], boxes (n, 4): min e, min n, max e, max n) of the decks of cells keys
         (_decks_in), kept per cell set while every cell was read and none of them short of something (_near_pack asks
-        for the same few sets all along). seen: as _decks_in's (nothing on a kept set's read: kept only clean)."""
+        for the same few sets all along). seen: as _decks_in's (nothing on a kept set's read: kept only clean).
+        A set read short is read again at every ask, but its boxes are made again only when its decks are other ones
+        (while the lidar's answers were missing, a Berlin cell made them at every elevation read)."""
         import revisit
         mk = tuple(str(k) for k in keys)
         memo = self.__dict__.setdefault("_dg_near_cells", OrderedDict())
@@ -6174,9 +6189,18 @@ class _Planner:
         # no longer holding it, was made with nothing short and kept whole, tq428)
         with revisit.scope() as read:
             decks, short = self._decks_in(keys, seen)
-        ks = list(decks)
-        got = (ks, [decks[k] for k in ks],
-               np.array([(*decks[k][0].min(0), *decks[k][0].max(0)) for k in ks], np.float64).reshape(-1, 4))
+        boxed = self.__dict__.setdefault("_dg_near_boxes", OrderedDict())
+        with self.lock:
+            had = boxed.get(mk)
+        if had is not None and had[0] is decks:
+            got = had[1]
+        else:
+            got = (list(decks), list(decks.values()), _line_boxes([ln for ln, _h in decks.values()]))
+            with self.lock:
+                boxed[mk] = (decks, got)
+                boxed.move_to_end(mk)
+                while len(boxed) > DECK_GROUND_PACKS_KEPT:
+                    boxed.popitem(last=False)
         if not (short or read.n or read.lidar):
             with self.lock:
                 memo[mk] = got
@@ -9493,6 +9517,25 @@ def _line_boxes(lines):
     pts = np.concatenate([np.asarray(ln, np.float64)[:, :2] for ln in lines])
     st = np.r_[0, np.cumsum([len(ln) for ln in lines])[:-1]]
     return np.concatenate([np.minimum.reduceat(pts, st, axis=0), np.maximum.reduceat(pts, st, axis=0)], axis=1)
+
+
+HOLD_STRIDE = 16        # _boxes_hold: every so many points asked first
+
+
+def _boxes_hold(boxes, e, n, r):
+    """(k,) bool: which boxes (k, 4), r m wider all round, hold at least one of the points (e, n) (m,). A few of the
+    points first: most boxes hold one of those (every point against every box was a fifth of a Berlin cell's
+    planning). Pure."""
+    def holds(b, e, n):
+        return ((e[None, :] >= b[:, :1] - r) & (e[None, :] <= b[:, 2:3] + r) & (n[None, :] >= b[:, 1:2] - r)
+                & (n[None, :] <= b[:, 3:4] + r)).any(axis=1)
+    if len(e) < 4 * HOLD_STRIDE:
+        return holds(boxes, e, n)
+    out = holds(boxes, e[::HOLD_STRIDE], n[::HOLD_STRIDE])
+    left = np.flatnonzero(~out)
+    if len(left):
+        out[left] = holds(boxes[left], e, n)
+    return out
 
 
 def _boxes_meet(boxes, lo, hi):

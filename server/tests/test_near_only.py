@@ -65,6 +65,16 @@ class NearOnly(unittest.TestCase):
         self.assertTrue(20 < sum(map(bool, want)) < 390)
         self.assertEqual(railways.limits_by_point([], pts[:2]), [[], []])
 
+    def test_boxes_holding_a_point(self):
+        r = np.random.default_rng(3)
+        for n in (1, 40, 64, 65, 900):
+            lo = r.uniform(0, 1000, (200, 2))
+            boxes = np.concatenate([lo, lo + r.uniform(0, 60, (200, 2))], axis=1)
+            e, m = r.uniform(0, 1000, (2, n))
+            want = [bool(((e >= b[0] - 9.0) & (e <= b[2] + 9.0) & (m >= b[1] - 9.0) & (m <= b[3] + 9.0)).any())
+                    for b in boxes]
+            self.assertEqual(grading._boxes_hold(boxes, e, m, 9.0).tolist(), want, n)
+
     def test_the_reach_of_a_deck_corrected_in_part(self):
         """A long deck with a weight at a few stations changes no ground past _deck_reach, bends and repeated points or
         not, and most of its box is past it."""
