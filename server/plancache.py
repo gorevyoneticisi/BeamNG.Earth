@@ -694,6 +694,24 @@ class PlanCache:
         if ef is not None and token:
             ef.stage_release(self._stage_path(key), token)
 
+    def stage_offer(self, key, plans, keeps, short, decks=None):
+        """stage_store of a road stage made without the claim (stage_claim's hold false): for the run's processes that
+        have not begun it, when nobody has made it or is making it now. A Yokohama drive made 38 stages of 26 cells,
+        most of the second ones begun after the first was done (2026-12-23). Whether it was written."""
+        ef = _stage_ef()
+        if ef is None or self.fresh:
+            return False
+        rank, prio = xproc._rank("demand")
+        st, token = ef.stage_claim(self._stage_path(key), rank, prio, os.getpid(), False)
+        if st != ef.STAGE_MINE:
+            return False
+        with self._lock:
+            self._stage_tokens[tuple(int(v) for v in key)] = token
+        try:
+            return self.stage_store(key, plans, keeps, short, decks)
+        finally:
+            self.stage_release(key)
+
     def stage_store(self, key, plans, keeps, short, decks=None):
         """Cell key's road stage for the run's other processes (short: made short of something, read so; decks: the
         identity of the corrected decks it was made under, grading.deck_patches_id). False when it could not be

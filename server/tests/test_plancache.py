@@ -522,8 +522,9 @@ class RoadStageTest(unittest.TestCase):
         self.assertEqual(zb.tobytes(), zc.tobytes(), "the same heights as planned alone")
 
     def test_cells_planned_side_by_side_claim_no_stage(self):
-        """A process planning several cells at once (a block's: one interpreter lock for all) takes no stage claim and
-        keeps no stage for the others (they make their own meanwhile, as before), but reads theirs."""
+        """A process planning several cells at once (a block's: one interpreter lock for all) holds no stage claim while it
+        makes one (the others make their own meanwhile, as before) and reads theirs; one it has made is offered to
+        those that ask later (stage_offer), unless another process is making it by then."""
         f = features([[(-300, 20), (300, 20)], [(0, -300), (0, 300)]], ["residential", "secondary"])
         la, lo, _ = FRAME.enu_to_geodetic(np.linspace(-200, 200, 50), np.linspace(-30, 60, 50), 0.0)
         a = self.grader(FakeMD(f))
@@ -536,10 +537,22 @@ class RoadStageTest(unittest.TestCase):
             a.shared.stage_claim = lambda k, **kw: (seen.append(kw.get("hold")), real(k, **kw))[1]
             a.store.planner_of_cell(key)._road_stage(key)
             self.assertEqual(seen, [False])
-            self.assertEqual(a.shared.stats.get("stage_written", 0), 0)
-            self.assertIsNone(a.shared.stage_load(key))
+            self.assertEqual(a.shared.stats.get("stage_written", 0), 1)
             b = self.grader(FakeMD(f))
-            self.assertEqual(b.shared.stage_claim(key), (None, True), "free for a process that makes it alone")
+            with mock.patch.object(grading._Planner, "_make_cell_roads", side_effect=AssertionError("made again")):
+                b.store.planner_of_cell(key)._road_stage(key)
+            os.environ[plancache.RUN_ENV] = "held"          # (another run: another process makes the stage meanwhile)
+            a = self.grader(FakeMD(f))
+            b = self.grader(FakeMD(f))
+            make = grading._Planner._make_cell_roads
+
+            def meanwhile(pl, k):
+                self.assertEqual(b.shared.stage_claim(k), (None, True), "free for a process that makes it alone")
+                return make(pl, k)
+            with mock.patch.object(grading._Planner, "_make_cell_roads", meanwhile):
+                a.store.planner_of_cell(key)._road_stage(key)
+            self.assertEqual(a.shared.stats.get("stage_written", 0), 0, "the claim's owner keeps its own")
+            self.assertIsNone(a.shared.stage_load(key))
             p = grading.Plan(np.array([[0.0, 0.0], [10.0, 0.0]]), np.array([1.0, 2.0]), 3.0)
             b.shared.stage_store(key, [("a", p)], [], False)
             b.shared.stage_release(key)

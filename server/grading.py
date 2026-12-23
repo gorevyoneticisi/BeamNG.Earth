@@ -2850,9 +2850,11 @@ class _Planner:
                         memo[key] = got
                         while len(memo) > self.ROAD_STAGES_KEPT:
                             memo.popitem(last=False)
-                    if mine:
+                    # (made without the claim, in a crowd: offered all the same, for the processes that ask later)
+                    keep = getattr(self.shared, "stage_store" if mine else "stage_offer", None) if claim else None
+                    if keep is not None:
                         try:
-                            self.shared.stage_store(key, got[1], got[2], bool(b.n or b.lidar), deck_patches_id(dg))
+                            keep(key, got[1], got[2], bool(b.n or b.lidar), deck_patches_id(dg))
                         except Exception as e:      # (the others make it themselves)
                             log.debug("grading: road stage of %s not kept for the run: %s: %s", key,
                                       type(e).__name__, e)
@@ -9425,7 +9427,7 @@ def bridge_lifts(line, all_bridges, ground_lines, z_at, chain=None, rail_lines=(
                 or float(dnp.hypot(*(gends - c[2]).T).min()) > JOINT_TOL_M]
     by = roadsmod._crossings_by([line], ground_lines) if half is not None and under_z is None else None
     if by is not None:
-        by = [off_joint(g, s[-1]) for g in by]
+        by = [off_joint(g, s[-1]) if g else g for g in by]
     cr = [c for g in by for c in g] if by is not None else off_joint(tagged([line], ground_lines), s[-1])
     # (per: each road crossing's class, by its ground line)
     ccls = ([cls_of(g) for g, cs in enumerate(by) for _c in cs] if by is not None else [cls_of(c[3]) for c in cr]) \
@@ -9481,7 +9483,7 @@ def bridge_lifts(line, all_bridges, ground_lines, z_at, chain=None, rail_lines=(
         pj = joined_ends(part)
         if by is not None:
             got = [(c, ground_lines[g], g) for g, cs in enumerate(roadsmod._crossings_by([part], ground_lines))
-                   for c in off_joint(cs, sp)]
+                   if cs for c in off_joint(cs, sp)]
         else:
             got = [(c, None, c[3] if per else None) for c in off_joint(tagged([part], ground_lines), sp)]
         got = [(c, gl, g) for c, gl, g in got if (float(c[1]) >= APPROACH_MIN_CROSS_M or pj[0])

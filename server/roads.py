@@ -1150,8 +1150,9 @@ def _run_facts_store(path, data):
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = _run_facts_tmp(path)
+        text = json.dumps(data)     # (json.dump writes the same text through the encoder in Python, ten times slower)
         with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(data, f)
+            f.write(text)
         staging.replace(tmp, path)
     except OSError as e:
         log.debug("cell facts %s not kept for the run: %s", path, e)
