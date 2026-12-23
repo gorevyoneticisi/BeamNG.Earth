@@ -450,6 +450,30 @@ def concat(a, b):
     return out
 
 
+_nones = np.full(4096, None, object)
+_nones.flags.writeable = False
+
+
+def none_column(n):
+    """An object column of n rows, every one None: read only, a piece of one array all of the process's share. (Most
+    joined tag columns are None all the way down: 30 of the 40 MB of object columns of 102 Yokohama road cells.)"""
+    global _nones
+    a = _nones
+    if len(a) < n:
+        a = np.full(max(n, 2 * len(a)), None, object)
+        a.flags.writeable = False
+        _nones = a
+    return a[:n]
+
+
+def share_nones(attrs):
+    """attrs' object columns holding None alone replaced by none_column's."""
+    for k, v in attrs.items():
+        if (isinstance(v, np.ndarray) and v.dtype == object and v.ndim == 1 and v.base is None and len(v)
+                and v[0] is None and v[-1] is None and v.tolist().count(None) == len(v)):
+            attrs[k] = none_column(len(v))
+
+
 def text_column(values):
     """Python strings (None = missing) -> a fixed-width unicode array ("" = missing): np.array of str() of each value,
     "<U" as wide as the longest (1 at least) (earthfast textcol::text_column)."""
