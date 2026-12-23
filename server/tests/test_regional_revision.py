@@ -120,6 +120,9 @@ class EuropeTest(unittest.TestCase):
             if name=='bne_eu_frontage_asphalt':     # (PR #505's paved frontages: the stock asphalt's detail maps)
                 self.assertTrue(mat['Stages'][0]['detailMap'].startswith('/assets/materials/terrain/asphalt/'))
                 continue
+            if name=='bne_walk_patch':              # (the stock repair joint's maps)
+                self.assertTrue(mat['Stages'][0]['baseColorMap'].startswith('/assets/materials/decalroad/asphalt/'))
+                continue
             texture=mat['Stages'][0]['baseColorMap']
             self.assertTrue(texture.endswith('.color.dds'))     # (shipped as DDS: tools/mod_textures_dds.py)
             with mod_textures_dds.open_texture(levels/texture.lstrip('/')) as im:

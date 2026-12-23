@@ -42,16 +42,11 @@ class RunFactsTmp(unittest.TestCase):
         tmps = []
         real_replace = staging.replace
 
-        def dump(data, f):
-            text = json.dumps(data)
-            if threading.get_ident() in a_id:
-                f.write(text)
-                return
-            f.write(text[:len(text) // 2])
-            f.flush()
-            b_half.set()
-            self.assertTrue(read_done.wait(WAIT_S), "the reader read")
-            f.write(text[len(text) // 2:])
+        def dumps(data):            # (made while the writer's temp file is open and still empty)
+            if threading.get_ident() not in a_id:
+                b_half.set()
+                self.assertTrue(read_done.wait(WAIT_S), "the reader read")
+            return json.dumps(data)
 
         def replace(tmp, path):
             tmps.append(tmp)
@@ -67,7 +62,7 @@ class RunFactsTmp(unittest.TestCase):
         def writer_b():
             roads._run_facts_store(self.path, doc("tunnel"))
 
-        fake_json = SimpleNamespace(dump=dump, dumps=json.dumps, load=json.load, loads=json.loads)
+        fake_json = SimpleNamespace(dumps=dumps, load=json.load, loads=json.loads)
         with mock.patch.object(roads, "json", fake_json), mock.patch.object(staging, "replace", replace):
             ta = threading.Thread(target=writer_a)
             ta.start()

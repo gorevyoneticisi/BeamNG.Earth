@@ -1150,9 +1150,8 @@ def _run_facts_store(path, data):
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = _run_facts_tmp(path)
-        text = json.dumps(data)     # (json.dump writes the same text through the encoder in Python, ten times slower)
         with open(tmp, "w", encoding="utf-8") as f:
-            f.write(text)
+            f.write(json.dumps(data))   # (json.dump: the same text by the encoder in Python, ten times slower)
         staging.replace(tmp, path)
     except OSError as e:
         log.debug("cell facts %s not kept for the run: %s", path, e)
@@ -9815,7 +9814,7 @@ class BridgeProfiles:
         """The road plans the chains of todo not solved yet read under their crossings, asked for together (elev.prepare,
         grading.Grader.prepare_each): each chain's solve asks for its own, so a tile's second viaduct began its cells'
         plans when the first one's were done (Yokohama, 2026-12-23: 75 s later)."""
-        prepare = getattr(self.elev, "prepare", None)
+        prepare = getattr(getattr(self, "elev", None), "prepare", None)
         if prepare is None or len(todo) < 2:
             return
         import pools

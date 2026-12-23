@@ -207,6 +207,7 @@ class CliDefaultTest(unittest.TestCase):
         # block-sized windows) the block may round finer than M1's: its q at most M1's, zBase a multiple of 8 m,
         # maxHeight q * 65536, the ground within M1's quantum, the PNG the same size and mode (its values finer).
         gt, wt = got["terrain"], want["terrain"]
+        self.assertIs(gt.pop("flat"), False)        # (2026-12-22: a block that casts no shadow says so)
         q, wq = gt.pop("q"), wt.pop("q")
         self.assertLessEqual(q, wq)
         self.assertAlmostEqual(gt.pop("maxHeight"), q * 65536, delta=0.1)     # (q is rounded to 1e-6 here)

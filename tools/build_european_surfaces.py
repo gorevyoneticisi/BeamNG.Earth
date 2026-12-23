@@ -84,6 +84,35 @@ FRONTAGE_ASPHALT = {
 }
 
 
+# The marks of a sidewalk's patches: BeamNG's own asphalt repair joint, under a name of this mod's (the stock material is
+# not loaded on every map: NO MATERIAL)
+WALK_PATCH = {
+    "name": "bne_walk_patch",
+    "mapTo": "bne_walk_patch",
+    "class": "Material",
+    "version": 1.5,
+    "persistentId": "5b0c6c1e-3f0e-4c0a-9d0b-6a1f0f6f2c11",
+    "Stages": [
+        {
+            "baseColorMap": "/assets/materials/decalroad/asphalt/wca_AsphaltRoad_joint_03/t_asphalt_repair_joint_03_b.color.png",
+            "normalMap": "/assets/materials/decalroad/asphalt/wca_AsphaltRoad_joint_03/t_asphalt_repair_joint_03_nm.normal.png",
+            "opacityMap": "/assets/materials/decalroad/asphalt/wca_AsphaltRoad_joint_03/t_asphalt_repair_joint_03_o.data.png",
+            "roughnessMap": "/assets/materials/decalroad/asphalt/AsphaltRoad_joint_03/t_asphalt_repair_joint_03_r.data.png"
+        },
+        {},
+        {},
+        {}
+    ],
+    "alphaRef": 150,
+    "annotation": "ASPHALT",
+    "castShadows": False,
+    "dynamicCubemap": True,
+    "specularStrength0": "0",
+    "translucent": True,
+    "translucentZWrite": True
+}
+
+
 def build(out=OUT):
     out=Path(out);out.mkdir(parents=True,exist_ok=True)
     rng=np.random.default_rng(1711029);n=512
@@ -121,6 +150,7 @@ def build(out=OUT):
     red=json.loads(json.dumps(materials['bne_eu_asphalt_walk']));red['name']=red['mapTo']='bne_cycleway_red'
     red['persistentId']=str(uuid.uuid5(uuid.NAMESPACE_URL,'beamng-earth:bne_cycleway_red'))
     red['Stages'][0]['baseColorFactor']=[0.86,0.47,0.40,1];materials['bne_cycleway_red']=red
+    materials['bne_walk_patch']=WALK_PATCH
     (out/'main.materials.json').write_text(json.dumps(materials,indent=2)+'\n',encoding='utf-8')
 
 
