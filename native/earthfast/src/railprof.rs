@@ -857,9 +857,27 @@ fn overs(parts: &Parts, kinds: &[u8], roads: &Parts, half: &[f64], margin: f64, 
     let meet = |a: &[f64; 4], b: &[f64; 4]| a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
     let boxes: Vec<[f64; 4]> = (0..roads.n()).map(|r| boxed(roads.xy(r))).collect();
     let mut got = Vec::new();
+    // (a road's segment away from a segment of the part crosses it nowhere; SLACK: past any rounding of t and q. Every
+    // pair of a long viaduct's and its roads' segments was worked out: 17 s of a Yokohama cell, 2026-12-23)
+    const SLACK: f64 = 1e-3;
+    const RUN: usize = 16;
+    let wide = |b: [f64; 4]| [b[0] - SLACK, b[1] - SLACK, b[2] + SLACK, b[3] + SLACK];
     for p in (0..parts.n()).filter(|&p| kinds[p] == BRIDGE) {
         let xy = parts.xy(p);
         let pb = boxed(xy);
+        // (the part's segments measured once, not again for each road: their vector, length, arc before and box; and the
+        // boxes of RUN of them together)
+        let mut s = 0.0f64;
+        let segs: Vec<([f64; 2], f64, f64, [f64; 4])> = xy.windows(2).map(|w| {
+            let u = [w[1][0] - w[0][0], w[1][1] - w[0][1]];
+            let lu = u[0].dhypot(u[1]);
+            let at = s;
+            s += lu;
+            (u, lu, at, wide(boxed(w)))
+        }).collect();
+        let runs: Vec<[f64; 4]> = segs.chunks(RUN).map(|c| c.iter().fold(
+            [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY],
+            |b, g| [b[0].min(g.3[0]), b[1].min(g.3[1]), b[2].max(g.3[2]), b[3].max(g.3[3])])).collect();
         for r in (0..roads.n()).filter(|&r| meet(&boxes[r], &pb)) {
             let w = roads.xy(r);
             let near: Vec<(usize, [f64; 4])> = (1..w.len()).map(|j| (j, boxed(&w[j - 1..=j])))
@@ -867,17 +885,15 @@ fn overs(parts: &Parts, kinds: &[u8], roads: &Parts, half: &[f64], margin: f64, 
             if near.is_empty() {
                 continue;
             }
-            let mut s = 0.0f64;
-            for i in 1..xy.len() {
-                let (a, b) = (xy[i - 1], xy[i]);
-                let u = [b[0] - a[0], b[1] - a[1]];
-                let lu = u[0].dhypot(u[1]);
-                // (a road's segment away from this one crosses it nowhere; SLACK: past any rounding of t and q. Every
-                // pair of a long viaduct's and its roads' segments was worked out: 17 s of a Yokohama cell, 2026-12-23)
-                const SLACK: f64 = 1e-3;
-                let ab = [a[0].min(b[0]) - SLACK, a[1].min(b[1]) - SLACK, a[0].max(b[0]) + SLACK, a[1].max(b[1]) + SLACK];
+            let nb = near.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY],
+                                      |b, (_, g)| [b[0].min(g[0]), b[1].min(g[1]), b[2].max(g[2]), b[3].max(g[3])]);
+            for (i, &(u, lu, s, ref ab)) in segs.iter().enumerate() {
+                if !meet(&runs[i / RUN], &nb) || !meet(ab, &nb) {
+                    continue;
+                }
+                let a = xy[i];
                 for &(j, ref wb) in &near {
-                    if !meet(wb, &ab) {
+                    if !meet(wb, ab) {
                         continue;
                     }
                     let (c, d) = (w[j - 1], w[j]);
@@ -899,7 +915,6 @@ fn overs(parts: &Parts, kinds: &[u8], roads: &Parts, half: &[f64], margin: f64, 
                                     reach: (half[r] + margin) / if sin > OVER_SIN_MIN { sin } else { OVER_SIN_MIN },
                                     at: [at, along(w, j - 1, at, out, true), along(w, j - 1, at, out, false)] });
                 }
-                s += lu;
             }
         }
     }
