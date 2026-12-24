@@ -24,6 +24,7 @@ mod deckpieces;
 mod cliffstrips;
 mod clifftransition;
 use crate::dm::Dm;
+mod decodesrc;
 mod dm;
 mod roadsysbind;
 mod roadareas;
@@ -8229,6 +8230,9 @@ fn earthfast(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(cisbld::cis_facade, m)?)?;
     m.add_function(wrap_pyfunction!(cisbld::cis_modules, m)?)?;
     m.add_function(wrap_pyfunction!(hedgerows::bdtopo_hedgerows, m)?)?;   // (PR #1425: IGN BD TOPO haie hedgerows)
+    if let Some(d) = decodesrc::digest() {
+        m.add("ROADS_DECODE_SRC", d)?;    // (the roads decode's own sources: server/roadlayercache.decoder_id)
+    }
     m.add("VERSION", 709)?;  // (709: roadsys prof.rs QP_FORMAT 12, no road dug under the sea; 708: upstream 1.11.6 and its deck, pier and road-system PRs; 707, BeamNG.Earth-Merged: upstream dev 703 + the PRs' kernels, the drivability fork reverted (its 706 build has its own kernel signatures: it must not load))
     Ok(())
 }
