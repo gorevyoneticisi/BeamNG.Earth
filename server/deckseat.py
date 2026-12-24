@@ -28,6 +28,10 @@ def tile_elev(frame, sample, zoom, g, ground):
     def elev(la, lo):
         z = ground(frame, la, lo, sample(la, lo, zoom), g)
         return g.apply(la, lo, z, grading.ROAD_LIFT) if g is not None else z
+    def points(la, lo):         # (elev, planning whole only the cells whose tunnels can reach a point)
+        z = ground(frame, la, lo, sample(la, lo, zoom), g)
+        return g.apply(la, lo, z, grading.ROAD_LIFT, parts=True) if g is not None else z
+    elev.points = points        # (the same heights: the bridge chains' solves, roads.BridgeProfiles._ground)
     elev.tag = ("tile", int(zoom), id(g))
     elev.prepare = getattr(g, "prepare_each", None)     # (the plans it reads at several point sets: roads._chains_ahead)
     return elev

@@ -666,6 +666,11 @@ class PlanCache:
             except OSError:         # (nobody helps)
                 return
 
+    def stage_busy(self, key):
+        """Is a process making cell key's road stage now?"""
+        ef = _stage_ef()
+        return ef is not None and bool(ef.stage_busy(self._stage_path(key)))
+
     def stage_wanted(self):
         """The cell whose road stage another process waits its turn to make (stage_want) and nobody is making, or None.
         Only for a process at least as urgent as the one that asked (it would not wait for a less urgent one)."""

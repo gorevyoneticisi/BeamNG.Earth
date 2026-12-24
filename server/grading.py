@@ -143,6 +143,7 @@ SIDEWALK_MARGIN_M = 0.5     # m of flat ground beyond a sidewalk (roads.SIDEWALK
 LONG_PART_M = 3000.0        # a road part longer than this is planned per cell, only within CLIP_MARGIN_M of the cell
 CLIP_MARGIN_M = 400.0
 PLAN_THREADS = 4            # cells planned at once (_plan_missing)
+PART_PLANS = os.environ.get("BNE_PART_PLANS", "on") != "off"     # _Planner._part_set (the same heights on or off)
 HELP_LOOK_S = 0.25          # s between two looks for a road stage another process needs (_Planner._help)
 _HELPING = {"on": False, "at": 0.0}
 PLAN_THREADS_SHARED = 2     # ... where the run's processes share their road stages: the other cells are left to them
@@ -2509,6 +2510,7 @@ class _Planner:
         self.store, self.region = store, region
         self.cells = {}
         self.failed = {}        # cell key -> monotonic time of the last failed fetch
+        self.parted = set()     # cell keys asked for in parts (_part_set, prepare_each): planned whole before there were any
         self.lock = threading.Lock()
         self.key_locks = {}     # cell key -> Lock: one thread plans a cell, the others wait for it
         self.covers = {}        # cell key -> [(xy (k, 2), half width)]: the tunnels whose ground over them stays
@@ -6047,7 +6049,7 @@ class _Planner:
         (_cell_deck_patches) as a pack, and its bounds (lon0, lat0, lon1, lat1): the points they hold every deck of."""
         return self._pack_of([(ln, h, r) for _k, ln, h, r in dg]), (key.bounds() if hasattr(key, "bounds") else None)
 
-    def _deck_ground(self, lat, lon, z, e=None, n=None, keys=None, portal=False):
+    def _deck_ground(self, lat, lon, z, e=None, n=None, keys=None, portal=False, made=None):
         """z (n,) at points (lat, lon) (frame ENU e, n when at hand) with the bridges the elevation holds under mapped
         decks taken out (DECK_GROUND_*): z itself when nothing changes. keys: the planned cells round the points whose
         kept corrections are used (apply); None: the cell this thread is planning's for its own points and the decks
@@ -6057,7 +6059,7 @@ class _Planner:
         the cell being planned read that cell's decks alone, and a height kept per point (railways' ground, the rail
         nodes, the abutments') was the first planned cell's: plans depended on the order cells were planned in
         (2026-11-12). portal (with keys: a tunnel portal's ground, apply roads_only): the cells' own corrected decks,
-        made whatever is planned (_deck_pack_cells)."""
+        made whatever is planned (_deck_pack_cells). made (with keys): (their pack,) made already (_part_set)."""
         if not DECK_GROUND_ON or not len(z):
             return z
         try:
@@ -6075,7 +6077,7 @@ class _Planner:
                     keys = self._planned_keys(self._cells_round(lat, lon, 0.0))
                     pack = self._deck_pack_cells(keys) if keys else None
             else:
-                pack = self._deck_pack_cells(keys, portal=portal)
+                pack = self._deck_pack_cells(keys, portal=portal) if made is None else made[0]
             out = self._apply_pack(pack, lat, lon, z, e, n, None if past is None else ~past)
             if past is not None:
                 zp = np.asarray(out, np.float64)[past]
@@ -7776,12 +7778,163 @@ class _Planner:
         """Make cell key's plans now (worker threads: the lookahead ahead of the player)."""
         self._cell_plans(key)
 
-    def _plan_missing(self, keys):
+    def _parts_on(self):
+        """Can _part_set answer for the bridge chains in this mode? Not where the tunnels' plans change the roads'
+        (_approach_plans) or a second stage or the raceways' own cells read the plans."""
+        return PART_PLANS and not (racedig.ON or BATTER_ON or PROFILE_PINS is not None or roadsmod.UNDERWATER_BOX
+                                   or roadsmod.TUNNEL_CANON)
+
+    def _at_hand(self, key):
+        """Are cell key's whole plans made (here, in its region's planner, by another process, on an earlier visit)?"""
+        src = self._foreign(key) or self
+        with self.lock:
+            if key in self.cells:
+                return True
+        with src.lock:
+            if key in src.cells:
+                return True
+        has = getattr(src.shared, "has", None)
+        return has is not None and bool(has(key))
+
+    def _part_cell(self, key):
+        """(cell key's road plans [(fid, Plan)], its corrected decks) in this planner's frame, without planning its
+        tunnels (_road_stage, _portal_cell_decks: what they read short said at each read), or None: its roads could not
+        be fetched, or it keeps ungraded roads (their ground is read from whole cells)."""
+        src = self._foreign(key) or self
+        stage = src._road_stage(key)
+        if stage is None or stage[2]:
+            return None
+        decks = src._portal_cell_decks(key)[0]
+        if src is self:
+            return stage[1], decks
+        import geotiles
+
+        def m(xy):
+            return geotiles.world_xy_map(src.frame, self.frame, xy)
+        return ([(fid, mapped_plan(p, m)) for fid, p in stage[1]],
+                [(dk, m(line), half, rows) for dk, line, half, rows in decks])
+
+    def _tunnel_lines(self, key):
+        """planreach.mapped_tunnels of cell key, kept when read complete; None: not known, the cell is planned whole."""
+        import planreach
+        import revisit
+        memo = self.__dict__.setdefault("_tunnel_line_memo", OrderedDict())
+        with self.lock:
+            got = memo.get(key)
+        if got is not None:
+            return got
+        with revisit.scope() as b:
+            try:
+                got = planreach.mapped_tunnels(self, key)
+            except Exception as e:
+                if type(e).__name__ == "Abandoned":
+                    raise
+                log.debug("grading: tunnel lines of %s: %s: %s", key, type(e).__name__, e)
+                return None
+        if got is None or not b.complete:
+            return None
+        with self.lock:
+            memo[key] = got
+            while len(memo) > 128:
+                memo.popitem(last=False)
+        return got
+
+    def _part_set(self, keys, pts):
+        """(planreach.Part, PlanPack) that grades the points pts (n, 2) as the whole plans of the cells keys do, with
+        only those cells planned whole whose tunnels can reach a point (planreach), the others by their road plans
+        alone; None: ask for the whole plans (_plan_set). Kept beside the whole sets under a key of its own, one a cell
+        set (the points that need more whole cells make it again), and never put among the cells' plans or shared."""
+        if not self._parts_on():
+            return None
+        import plansetmem
+        import revisit
+        with self.lock:
+            if all(k in self.cells for k in keys):
+                return None
+        memo = self.__dict__.setdefault("_plan_sets", {})
+        mk = (tuple(sorted(str(k) for k in keys)), "part")
+        hit = plansetmem.read(memo, mk, self.lock)
+        if hit is not None and hit[0].short:
+            revisit.fault(here=True)        # (as _short_read: at every read)
+        whole = {k for k in keys if self._at_hand(k)} if hit is None else None
+        while True:
+            if hit is None:
+                if len(whole) == len(keys):
+                    return None
+                gaps = getattr(_GAPS, "n", 0)
+                hit = self._make_part(keys, whole)
+                if hit is None:
+                    return None
+                self._asked_parted(keys)
+                if getattr(_GAPS, "n", 0) == gaps:
+                    with self.lock:
+                        memo.pop(mk, None)
+                        if len(memo) >= PLAN_SETS_MAX:
+                            memo.pop(next(iter(memo)))
+                        memo[mk] = hit
+                    plansetmem.shorten(memo, self.lock)
+            more = hit[0].reached(pts)
+            if not more:
+                return hit
+            whole, hit = set(hit[0].whole) | set(more), None
+
+    def _make_part(self, keys, whole):
+        """_part_set's (Part, PlanPack) with the cells whole planned whole, or None."""
+        import planreach
+        import revisit
+        with revisit.scope() as b:
+            self._plan_missing([k for k in keys if k in whole])
+            self._plan_missing([k for k in keys if k not in whole], stages=True)
+            lines, got, recs = {}, {}, []
+            for key in keys:
+                if key not in whole:
+                    part, lines[key] = self._part_cell(key), self._tunnel_lines(key)
+                    if part is None:
+                        return None
+                    if lines[key] is None:      # (its tunnels are not known: whole)
+                        return self._make_part(keys, whole | {key}) if len(whole) + 1 < len(keys) else None
+                    plans, decks = part
+                else:
+                    plans = self._cell_plans(key)
+                    with self.lock:
+                        if key not in self.cells:       # (its fetch failed)
+                            return None
+                        decks = self.dgcells.get(key)
+                recs.append(decks)
+                for fid_part, p in plans:       # (as _plan_set)
+                    got.setdefault((fid_part, float(p.xy[0, 0]), float(p.xy[0, 1])), p)
+            plans = [got[k] for k in sorted(got)]
+            merged = list(plans)
+            pack = merge_plan_set(merged)
+            reach = planreach.Reach(plans, merged, pack)
+            if reach.odd:
+                return None
+            segs = {k: reach.segments(ln) for k, ln in lines.items() if ln}
+            seen = {}
+            for r in recs:                      # (as _deck_pack_cells)
+                for dk, line, half, rows in (r or ()):
+                    seen.setdefault(dk, (line, half, rows))
+            decks = self._pack_of([seen[k] for k in sorted(seen)])
+        return planreach.Part([k for k in keys if k in whole], segs, decks, bool(b.n or b.lidar), len(plans)), pack
+
+    def _plan_missing(self, keys, stages=False):
         """The cells of keys not planned yet, planned at once on up to PLAN_THREADS threads (their map data and
         elevation downloads overlap: a fresh place's first block planned its 3-4 cells one after another, 27-35 s of
-        its wait, 2026-10-22); the caller's urgent elevation lane (a teleport's first block) carried over."""
-        with self.lock:
-            missing = [k for k in keys if k not in self.cells]
+        its wait, 2026-10-22); the caller's urgent elevation lane (a teleport's first block) carried over. stages: their
+        road stages and corrected decks alone (_part_cell), those of cells planned whole left out."""
+        make, asked = self._cell_plans, "busy"
+        if stages:
+            make, asked = self._part_cell, "stage_busy"
+            missing = [k for k in keys if not self._at_hand(k)]
+            with self.lock:
+                have = self.__dict__.get("_road_stages", {})
+                missing = [k for k in missing if k not in have]
+            want = getattr(self.shared, "stage_want", None) if len(missing) > 1 else None
+            if want is not None:        # (told to the run's processes: one that only waits makes some of them)
+                want(missing)
+        else:
+            with self.lock:
+                missing = [k for k in keys if k not in self.cells]
         if len(missing) < 2:
             return
         dem = getattr(self, "dem", None)
@@ -7791,7 +7944,7 @@ class _Planner:
         # road tiles' processes under one Yokohama viaduct had every thread waiting for the same four cells of its
         # twelve for 70 s, the other eight begun by nobody (2026-12-23). Where the processes share their road stages
         # each takes fewer at once: the rest are the other processes', on interpreter locks of their own.
-        busy = getattr(self.shared, "busy", None) if self.shared is not None else None
+        busy = getattr(self.shared, asked, None) if self.shared is not None else None
         pick, left = threading.Lock(), list(missing)
 
         def take():
@@ -7810,13 +7963,15 @@ class _Planner:
             while (k := take()) is not None:
                 if urgent:
                     with dem.urgent():
-                        self._cell_plans(k)
+                        make(k)
                 else:
-                    self._cell_plans(k)
+                    make(k)
         n = min(len(missing), PLAN_THREADS)
         crowd = n
         if busy is not None and getattr(self.shared, "stages_shared", lambda: False)():
-            n, crowd = min(n, PLAN_THREADS_SHARED), 0       # (one of the two stages made at once is claimed)
+            # (one of the two stages made at once is claimed; stages alone one after another, so each is: four road tiles'
+            # processes made the 25 stages of one Yokohama viaduct 44 to 53 times, two at once in each, 2026-12-24)
+            n, crowd = min(n, 1 if stages else PLAN_THREADS_SHARED), 0
         with _STAGE_CROWD_LOCK:         # (their road stages made side by side: none of them claimed, _road_stage)
             _STAGE_CROWD[0] += crowd
         try:
@@ -7843,15 +7998,24 @@ class _Planner:
             keys = mapcells.cells_near_points(lat, lon, pad, padlon)
         return keys
 
-    def _planned_keys(self, keys):
-        """The cells of keys planned already (here, or a neighbouring region's planned there: read in by _cell_plans)."""
+    def _asked_parted(self, keys):
+        """keys were asked for in parts: noted with their own regions' planners, where whole plans are kept (_foreign)."""
+        for k in keys:
+            src = self._foreign(k) or self
+            with src.lock:
+                src.parted.add(k)
+
+    def _planned_keys(self, keys, parted=False):
+        """The cells of keys planned already (here, or a neighbouring region's planned there: read in by _cell_plans).
+        parted: those asked for in parts too (_part_set, prepare_each), which were planned whole here before there were
+        part sets: the AI graph's ground past NAV_GRADED_M is graded under the same cells with them and without."""
         with self.lock:
-            have = {k for k in keys if k in self.cells}
+            have = {k for k in keys if k in self.cells or (parted and k in self.parted)}
         for k in keys:
             src = None if k in have else self._foreign(k)
             if src is not None:
                 with src.lock:
-                    if k in src.cells:
+                    if k in src.cells or (parted and k in src.parted):
                         have.add(k)
         return [k for k in keys if k in have]
 
@@ -8105,14 +8269,15 @@ class _Planner:
         return out
 
     @profile_step('Road grading')
-    def apply(self, lat, lon, base, lift=0.0, roads_only=False, planned_only=False, pinned=False):
+    def apply(self, lat, lon, base, lift=0.0, roads_only=False, planned_only=False, pinned=False, parts=False):
         """base (the ungraded heights at the points) graded under the roads. Same shape as base.
         lift: m added under the roads (tapering with the grading's weight): the physics block and the
         road mesh use ROAD_LIFT, the visible ground tiles 0, so the road mesh lies exactly on the
         ground the tyres touch while the visible ground stays a little below it (no z-fighting;
         2026-10-11 the user saw the tyres sink into a road mesh lifted above the physics ground).
-        planned_only: graded only under the cells planned already (none planned here: the AI graph's wide window, whose
-        planning held a Windows PC's road processes for minutes, 2026-10-25)."""
+        planned_only: graded only under the cells planned already (the AI graph's wide window, whose planning held a
+        Windows PC's road processes for minutes, 2026-10-25), those asked for in parts among them, as parts.
+        parts: the same heights with only the cells planned whole whose tunnels can reach a point (_part_set)."""
         lat = np.asarray(lat, np.float64)
         lon = np.asarray(lon, np.float64)
         base = np.asarray(base, np.float64)
@@ -8124,10 +8289,18 @@ class _Planner:
         # cell that may never be visited: 2.9 CPU-s of four Fells Point cells' 13, 2026-11-12)
         keys = self._keys(lat, lon, PORTAL_REACH_M if roads_only else None)
         if planned_only:
-            keys = self._planned_keys(keys)
+            keys = self._planned_keys(keys, parted=True)
             if not keys:
                 return base
-        plans, pack = self._plan_set(keys, roads_only)
+        part = e = n = None
+        if (parts or planned_only) and not (roads_only or pinned):
+            e, n, _ = self.frame.geodetic_to_enu(lat.ravel(), lon.ravel(), 0.0)
+            e, n = np.asarray(e), np.asarray(n)
+            part = self._part_set(keys, np.stack([e, n], axis=1))
+        if part is None:
+            plans, pack = self._plan_set(keys, roads_only)
+        else:       # (keys from here on: the cells whose kept strips and covers are read; the others' reach no point)
+            plans, pack, keys = part[0].count, part[1], part[0].whole
         if roads_only:
             # (roads_only, a tunnel's portal: no raceway step, below. Its smoothing was switched on by the carriageways
             # kept with the cells planned here and sampled the decked elevation without a cell's stack (the corrected
@@ -8138,15 +8311,15 @@ class _Planner:
             graded = bool(plans) or (RACEWAY_SMOOTH_ON and bool(self._raceway_lines(lat.ravel(), lon.ravel())))
         else:
             graded = bool(plans) or (RACEWAY_SMOOTH_ON and self._has_keeps(keys))
-        e = n = None
-        if graded:
+        if graded and e is None:
             e, n, _ = self.frame.geodetic_to_enu(lat.ravel(), lon.ravel(), 0.0)
             e, n = np.asarray(e), np.asarray(n)
         if DECK_GROUND_ON:      # (the ground under a deck, not the bridge the elevation holds there: DECK_GROUND_*)
             flat = base.ravel()
             # (roads_only, a tunnel's portal: its cells' corrected decks made for it, never the ones kept with the
             # cells planned here: a portal's height followed which cells were planned first, tq425)
-            got = self._deck_ground(lat.ravel(), lon.ravel(), flat, e, n, keys=keys, portal=roads_only)
+            got = self._deck_ground(lat.ravel(), lon.ravel(), flat, e, n, keys=keys, portal=roads_only,
+                                    made=None if part is None else (part[0].decks,))
             if got is not flat:
                 base = np.asarray(got, np.float64).reshape(shape)
         if not graded:
@@ -8199,7 +8372,7 @@ class _Planner:
             return out
         keys = self._keys(lat, lon)
         if planned_only:
-            keys = self._planned_keys(keys)
+            keys = self._planned_keys(keys, parted=True)
             if not keys:
                 return out
         plans, pack = self._plan_set(keys, False)
@@ -8753,7 +8926,8 @@ class Grader:
 
     def prepare_each(self, sets):
         """The cells apply plans for each of the point sets [(lat, lon)], planned together (_plan_missing): exactly those
-        the sets ask for one after another (their own boxes, not one round them all)."""
+        the sets ask for one after another (their own boxes, not one round them all). Their road stages alone where
+        apply's parts answers (each set then has the cells whose tunnels reach it planned whole)."""
         by = {}
         for lat, lon in sets:
             lat = np.asarray(lat, np.float64).ravel()
@@ -8764,13 +8938,17 @@ class Grader:
                     if k not in keys:
                         keys.append(k)
         for pl, keys in by.values():
-            pl._plan_missing(keys)
+            parts = pl._parts_on()
+            if parts:
+                pl._asked_parted(keys)
+            pl._plan_missing(keys, stages=parts)
 
     @profile_step('Road grading')
-    def apply(self, lat, lon, base, lift=0.0, roads_only=False, planned_only=False, pinned=None):
+    def apply(self, lat, lon, base, lift=0.0, roads_only=False, planned_only=False, pinned=None, parts=False):
         """_Planner.apply by the points' regions (the anchor plays no part). Same shape as base. pinned (None: whenever
         PROFILE_PINS is set): the plans' second stage, with the joint profile's approach pins (BNE_ROADSHAPE=profile,
-        _Planner._pinned); False: the first stage alone (the bridge chains' own ground: their solve reads it)."""
+        _Planner._pinned); False: the first stage alone (the bridge chains' own ground: their solve reads it). parts: as
+        _Planner.apply's."""
         lat = np.asarray(lat, np.float64)
         lon = np.asarray(lon, np.float64)
         base = np.asarray(base, np.float64)
@@ -8778,13 +8956,13 @@ class Grader:
             return base
         if pinned is None:
             pinned = PROFILE_PINS is not None
-        parts = self.store.planners_of(lat, lon)
-        if len(parts) == 1:
-            return parts[0][0].apply(lat, lon, base, lift, roads_only, planned_only, pinned)
+        pls, kw = self.store.planners_of(lat, lon), {"parts": True} if parts else {}
+        if len(pls) == 1:
+            return pls[0][0].apply(lat, lon, base, lift, roads_only, planned_only, pinned, **kw)
         la, lo, b = lat.ravel(), lon.ravel(), base.ravel()
         out = np.array(b, np.float64, copy=True)
-        for pl, idx in parts:
-            out[idx] = pl.apply(la[idx], lo[idx], b[idx], lift, roads_only, planned_only, pinned)
+        for pl, idx in pls:
+            out[idx] = pl.apply(la[idx], lo[idx], b[idx], lift, roads_only, planned_only, pinned, **kw)
         return out.reshape(base.shape)
 
     def road_band(self, lat, lon, reach, planned_only=False):
