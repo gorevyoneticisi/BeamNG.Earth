@@ -183,6 +183,7 @@ mod stageshare;
 mod terrainpacks;
 mod classgrid;
 mod frontage;
+mod frontrefine;
 mod furnstations;
 mod delineators;
 mod stationgeom;
@@ -8000,6 +8001,7 @@ fn earthfast(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(townwalk::town_brick, m)?)?;
     m.add_function(wrap_pyfunction!(townwalk::town_slab, m)?)?;
     m.add_function(wrap_pyfunction!(frontage::town::town_paving, m)?)?;
+    m.add_function(wrap_pyfunction!(frontrefine::frontage_refine, m)?)?;
     m.add_function(wrap_pyfunction!(sidewalks::town::town_area_mesh, m)?)?;
     m.add_function(wrap_pyfunction!(sidewalks::town::town_weld, m)?)?;
     m.add_function(wrap_pyfunction!(sidewalks::town::town_outline, m)?)?;
