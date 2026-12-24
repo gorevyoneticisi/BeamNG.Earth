@@ -20,7 +20,7 @@ JOINT_M = 0.2       # m between ends counted as one point (planset.rs end_groups
 F = np.float64
 
 
-def tunnel_lines(pl, key):
+def mapped_tunnels(pl, key):
     """[(line (k, 2) in pl's frame, half width, grade rank)] every tunnel plan of cell key lies on: its own copy of each
     part grading._tunnel_sections takes, and the copy the network is solved on (TunnelProfiles._resolve: the map alone,
     nothing solved). None when they are not known (the cell is planned whole then)."""
@@ -171,7 +171,7 @@ class Reach:
         return moved
 
     def changed(self, tunnels):
-        """(plans,) bool: the plans the tunnels (tunnel_lines) could change in the merge or the pack."""
+        """(plans,) bool: the plans the tunnels (mapped_tunnels) could change in the merge or the pack."""
         import grading
         moved = self._moved(tunnels)
         out = moved > 0

@@ -24,7 +24,7 @@ def bits(z):
 
 
 def network(rng, size=300.0):
-    """(roads [(fid, Plan)], tunnels [(fid, Plan)], tunnel lines as planreach.tunnel_lines gives them): random roads that
+    """(roads [(fid, Plan)], tunnels [(fid, Plan)], tunnel lines as planreach.mapped_tunnels gives them): random roads that
     join, end on and go on into one another, and tunnel plans on part of random lines, some ends on the roads'."""
     ranks = [grading.GRADE_RANK_BUILT + r for r in (2, 4, 6, 8, 10)]
     joints = [rng.uniform(0.0, size, 2) for _ in range(5)]

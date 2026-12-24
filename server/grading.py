@@ -7814,7 +7814,7 @@ class _Planner:
                 [(dk, m(line), half, rows) for dk, line, half, rows in decks])
 
     def _tunnel_lines(self, key):
-        """planreach.tunnel_lines of cell key, kept when read complete; None: not known, the cell is planned whole."""
+        """planreach.mapped_tunnels of cell key, kept when read complete; None: not known, the cell is planned whole."""
         import planreach
         import revisit
         memo = self.__dict__.setdefault("_tunnel_line_memo", OrderedDict())
@@ -7824,7 +7824,7 @@ class _Planner:
             return got
         with revisit.scope() as b:
             try:
-                got = planreach.tunnel_lines(self, key)
+                got = planreach.mapped_tunnels(self, key)
             except Exception as e:
                 if type(e).__name__ == "Abandoned":
                     raise
