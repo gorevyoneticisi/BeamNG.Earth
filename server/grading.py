@@ -7967,7 +7967,9 @@ class _Planner:
         n = min(len(missing), PLAN_THREADS)
         crowd = n
         if busy is not None and getattr(self.shared, "stages_shared", lambda: False)():
-            n, crowd = min(n, PLAN_THREADS_SHARED), 0       # (one of the two stages made at once is claimed)
+            # (one of the two stages made at once is claimed; stages alone one after another, so each is: four road tiles'
+            # processes made the 25 stages of one Yokohama viaduct 44 to 53 times, two at once in each, 2026-12-24)
+            n, crowd = min(n, 1 if stages else PLAN_THREADS_SHARED), 0
         with _STAGE_CROWD_LOCK:         # (their road stages made side by side: none of them claimed, _road_stage)
             _STAGE_CROWD[0] += crowd
         try:

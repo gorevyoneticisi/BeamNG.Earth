@@ -3,6 +3,7 @@ and a partial set is never a whole plan, nor complete when something it read was
 import os
 import sys
 import threading
+import time
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -294,6 +295,44 @@ class PartSetTest(unittest.TestCase):
         g = self.planner()
         g._tunnel_lines = lambda key: None if key == self.KEYS[0] else []
         self.assertEqual(g._part_set(self.KEYS, np.array([[5.0, 1.0]]))[0].whole, self.KEYS[:1])
+
+    def test_shared_road_stages_are_made_one_after_another(self):
+        """Where the run's processes share their road stages, a process makes them singly, so each is claimed
+        (_road_stage claims only the one stage its process is making) and none is made twice."""
+        class Shared:
+            wanted = ()
+
+            def stages_shared(self):
+                return True
+
+            def stage_busy(self, key):
+                return False
+
+            def stage_want(self, keys):
+                self.wanted = tuple(keys)
+
+        for shared, most in ((Shared(), 1), (None, 2)):
+            g = self.planner()
+            del g._plan_missing         # (the planner's own)
+            g.shared, now, seen, lock = shared, [0], [], threading.Lock()
+
+            def part(key):
+                with lock:
+                    now[0] += 1
+                    seen.append(now[0])
+                time.sleep(0.05)
+                with lock:
+                    now[0] -= 1
+            g._part_cell = part
+            g._foreign = lambda key: None
+            keys = [mapcells.CellKey(14, 100 + i, 200) for i in range(4)]
+            g._plan_missing(keys, stages=True)
+            with self.subTest(shared=shared is not None):
+                self.assertEqual(len(seen), 4)
+                (self.assertEqual if most == 1 else self.assertGreaterEqual)(max(seen), most)
+                self.assertEqual(grading._STAGE_CROWD[0], 0)
+            if shared is not None:
+                self.assertEqual(shared.wanted, tuple(keys))
 
     def test_modes_whose_tunnels_change_the_roads_ask_for_whole_plans(self):
         for where, name in ((grading.racedig, "ON"), (grading, "BATTER_ON"), (grading, "PROFILE_PINS"),
