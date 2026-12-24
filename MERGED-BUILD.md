@@ -256,7 +256,7 @@ the cache limit), road layers decoded once and kept across most updates, viaduct
 roads are not all blocked by a few cells, the thinning of road and sidewalk lines and the paving at building fronts in
 Rust, airports and distant textures without repeated work, and upstream's PRs #1718, #2101, #2188 and #2194.
 
-Simulated drives with the real server against the original 15e834c8bcf, no game running, 8 GB set, built results wiped
+Simulated drives with the real server against this build as it was on 22 December (15e834c8bcf, NOT the official version), no game running, 8 GB set, built results wiped
 before each run, both versions back to back. First number: laptop limited to 35 W, second: turbo mode. One pair each.
 
 | Drive | CPU saved | Peak memory saved | Late or missing road tiles before | after |
@@ -269,6 +269,6 @@ before each run, both versions back to back. First number: laptop limited to 35 
 | Rothenburg 2 km | 36 %, 34 % | 34 %, 33 % | 0 of 12 | 0 of 12 |
 | Istanbul 2 km | 28 %, 23 % | 24 %, 21 % | 0 of 12 | 0 of 12 |
 
-Tests: 747 server test files, no failure that the original does not have. test_integration_drive: 5 parts pass, 4 fail
-at "no prune of the previous anchor's files was observed"; the one of the four tried on the original fails there too.
+Tests: 747 server test files, no failure that the build of 22 December does not have. test_integration_drive: 5 parts pass, 4 fail
+at "no prune of the previous anchor's files was observed"; the one of the four tried on that build fails there too.
 Not solved: Yokohama's first visit still has late roads, and it goes over the 8 GB set. Not yet tried in the game.
