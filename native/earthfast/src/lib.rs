@@ -95,6 +95,7 @@ mod lamps;
 mod decks;
 mod deckjoints;
 mod deckmerge;
+mod decodesrc;
 mod levels;
 mod levelrules;
 mod tapers;
@@ -7058,6 +7059,9 @@ fn earthfast(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // (bridge chain solving: _merge_overlaps' pair pulls, _ground_pins)
     m.add_function(wrap_pyfunction!(deckmerge::deck_merge_round, m)?)?;
     m.add_function(wrap_pyfunction!(deckmerge::deck_ground_pins, m)?)?;
+    if let Some(d) = decodesrc::digest() {
+        m.add("ROADS_DECODE_SRC", d)?;    // (the roads decode's own sources: server/roadlayercache.decoder_id)
+    }
     m.add_function(wrap_pyfunction!(waytags::way_tag_rows, m)?)?;
     m.add_function(wrap_pyfunction!(waytags::lane_parts, m)?)?;
     m.add_function(wrap_pyfunction!(underdeck::deck_capped, m)?)?;
