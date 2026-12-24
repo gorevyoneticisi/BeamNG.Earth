@@ -248,3 +248,27 @@ run. CPU-s and peak private memory of all server processes. "Before" is the bett
 
 Not solved: central Yokohama and Berlin still get no road tile along the route in time on a first visit, and dense
 cities and the long drive go over the 8 GB set. Not yet tried in the game.
+
+## Less server work, second part (2026-12-24)
+
+Added since the build of 2026-12-23: finished map tiles of a visited place kept in a larger store (up to a quarter of
+the cache limit), road layers decoded once and kept across most updates, viaducts planned in parts so that Yokohama's
+roads are not all blocked by a few cells, the thinning of road and sidewalk lines and the paving at building fronts in
+Rust, airports and distant textures without repeated work, and upstream's PRs #1718, #2101, #2188 and #2194.
+
+Simulated drives with the real server against the original 15e834c8bcf, no game running, 8 GB set, built results wiped
+before each run, both versions back to back. First number: laptop limited to 35 W, second: turbo mode. One pair each.
+
+| Drive | CPU saved | Peak memory saved | Late or missing road tiles before | after |
+|---|---|---|---|---|
+| Miami Beach 3 km | 49 %, 46 % | 41 %, 43 % | 0 of 13 | 0 of 13 |
+| Stelvio 2 km | 45 %, 46 % | 71 %, 70 % | 0 of 14 | 0 of 14 |
+| Berlin 2 km | 44 %, 39 % | 29 %, 27 % | 13 of 13 | 1 and 2 of 13 |
+| Yokohama 2 km | 37 %, 42 % | 35 %, 37 % | 9 of 9 | 6 and 5 of 9 (8 in a third run) |
+| Safranbolu 2 km | 37 %, 36 % | 39 %, 38 % | 0 of 12 | 0 of 12 |
+| Rothenburg 2 km | 36 %, 34 % | 34 %, 33 % | 0 of 12 | 0 of 12 |
+| Istanbul 2 km | 28 %, 23 % | 24 %, 21 % | 0 of 12 | 0 of 12 |
+
+Tests: 747 server test files, no failure that the original does not have. test_integration_drive: 5 parts pass, 4 fail
+at "no prune of the previous anchor's files was observed"; the one of the four tried on the original fails there too.
+Not solved: Yokohama's first visit still has late roads, and it goes over the 8 GB set. Not yet tried in the game.
