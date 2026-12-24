@@ -2510,6 +2510,7 @@ class _Planner:
         self.store, self.region = store, region
         self.cells = {}
         self.failed = {}        # cell key -> monotonic time of the last failed fetch
+        self.parted = set()     # cell keys asked for in parts (_part_set, prepare_each): planned whole before there were any
         self.lock = threading.Lock()
         self.key_locks = {}     # cell key -> Lock: one thread plans a cell, the others wait for it
         self.covers = {}        # cell key -> [(xy (k, 2), half width)]: the tunnels whose ground over them stays
@@ -7864,6 +7865,7 @@ class _Planner:
                 hit = self._make_part(keys, whole)
                 if hit is None:
                     return None
+                self._asked_parted(keys)
                 if getattr(_GAPS, "n", 0) == gaps:
                     with self.lock:
                         memo.pop(mk, None)
@@ -7996,15 +7998,24 @@ class _Planner:
             keys = mapcells.cells_near_points(lat, lon, pad, padlon)
         return keys
 
-    def _planned_keys(self, keys):
-        """The cells of keys planned already (here, or a neighbouring region's planned there: read in by _cell_plans)."""
+    def _asked_parted(self, keys):
+        """keys were asked for in parts: noted with their own regions' planners, where whole plans are kept (_foreign)."""
+        for k in keys:
+            src = self._foreign(k) or self
+            with src.lock:
+                src.parted.add(k)
+
+    def _planned_keys(self, keys, parted=False):
+        """The cells of keys planned already (here, or a neighbouring region's planned there: read in by _cell_plans).
+        parted: those asked for in parts too (_part_set, prepare_each), which were planned whole here before there were
+        part sets: the AI graph's ground past NAV_GRADED_M is graded under the same cells with them and without."""
         with self.lock:
-            have = {k for k in keys if k in self.cells}
+            have = {k for k in keys if k in self.cells or (parted and k in self.parted)}
         for k in keys:
             src = None if k in have else self._foreign(k)
             if src is not None:
                 with src.lock:
-                    if k in src.cells:
+                    if k in src.cells or (parted and k in src.parted):
                         have.add(k)
         return [k for k in keys if k in have]
 
@@ -8264,8 +8275,8 @@ class _Planner:
         road mesh use ROAD_LIFT, the visible ground tiles 0, so the road mesh lies exactly on the
         ground the tyres touch while the visible ground stays a little below it (no z-fighting;
         2026-10-11 the user saw the tyres sink into a road mesh lifted above the physics ground).
-        planned_only: graded only under the cells planned already (none planned here: the AI graph's wide window, whose
-        planning held a Windows PC's road processes for minutes, 2026-10-25).
+        planned_only: graded only under the cells planned already (the AI graph's wide window, whose planning held a
+        Windows PC's road processes for minutes, 2026-10-25), those asked for in parts among them, as parts.
         parts: the same heights with only the cells planned whole whose tunnels can reach a point (_part_set)."""
         lat = np.asarray(lat, np.float64)
         lon = np.asarray(lon, np.float64)
@@ -8278,11 +8289,11 @@ class _Planner:
         # cell that may never be visited: 2.9 CPU-s of four Fells Point cells' 13, 2026-11-12)
         keys = self._keys(lat, lon, PORTAL_REACH_M if roads_only else None)
         if planned_only:
-            keys = self._planned_keys(keys)
+            keys = self._planned_keys(keys, parted=True)
             if not keys:
                 return base
         part = e = n = None
-        if parts and not (roads_only or planned_only or pinned):
+        if (parts or planned_only) and not (roads_only or pinned):
             e, n, _ = self.frame.geodetic_to_enu(lat.ravel(), lon.ravel(), 0.0)
             e, n = np.asarray(e), np.asarray(n)
             part = self._part_set(keys, np.stack([e, n], axis=1))
@@ -8361,7 +8372,7 @@ class _Planner:
             return out
         keys = self._keys(lat, lon)
         if planned_only:
-            keys = self._planned_keys(keys)
+            keys = self._planned_keys(keys, parted=True)
             if not keys:
                 return out
         plans, pack = self._plan_set(keys, False)
@@ -8927,7 +8938,10 @@ class Grader:
                     if k not in keys:
                         keys.append(k)
         for pl, keys in by.values():
-            pl._plan_missing(keys, stages=pl._parts_on())
+            parts = pl._parts_on()
+            if parts:
+                pl._asked_parted(keys)
+            pl._plan_missing(keys, stages=parts)
 
     @profile_step('Road grading')
     def apply(self, lat, lon, base, lift=0.0, roads_only=False, planned_only=False, pinned=None, parts=False):

@@ -199,7 +199,8 @@ class ReplayTest(unittest.TestCase):
         return out[:120]
 
     def test_the_parts_heights_are_the_whole_plans(self):
-        used = wholes = 0
+        used = wholes = graded = 0
+        rng = np.random.default_rng(5)
         with mock.patch.object(revisit, "ON", False):
             for name in self.SITES:
                 for some_short in (False, True):
@@ -224,8 +225,19 @@ class ReplayTest(unittest.TestCase):
                                 if any(str(k) in short for k in read):
                                     self.assertTrue(fa.n)
                             used += any(k not in pl.cells for k in read)
+                            # the AI graph's far ground (planned_only), wherever: under the same cells on both sides
+                            fla, flo = la[idx] + rng.normal(0.0, 5e-3), lo[idx] + rng.normal(0.0, 5e-3)
+                            far = np.asarray(site.sample(fla, flo), np.float64)
+                            with patch:
+                                a = pl.apply(fla, flo, far, grading.ROAD_LIFT, planned_only=True)
+                            with patch_b:
+                                b = ql.apply(fla, flo, far, grading.ROAD_LIFT, planned_only=True)
+                            with self.subTest(name, short=some_short, planned_only=True):
+                                self.assertEqual(bits(a), bits(b))
+                            graded += int((a != far).sum())
                             wholes += len(set(pl.cells) - before)
         self.assertGreater(used, 0, "every cell was planned whole: nothing in parts was tested")
+        self.assertGreater(graded, 0, "no far point was graded")
         self.assertGreater(wholes, 0, "no tunnel reached a point: the whole cells of a part set were not tested")
 
 
@@ -236,7 +248,7 @@ class PartSetTest(unittest.TestCase):
     def planner(self, tunnels=(), short=False, failed=()):
         g = grading._Planner.__new__(grading._Planner)
         g.lock, g.store, g.shared, g.frame = threading.Lock(), None, None, None
-        g.cells, g.dgcells, g.short, g.stage_short = {}, {}, set(), set()
+        g.cells, g.dgcells, g.short, g.stage_short, g.parted = {}, {}, set(), set(), set()
         g.log = []
 
         def plan(x):
@@ -260,6 +272,7 @@ class PartSetTest(unittest.TestCase):
         g._part_cell, g._cell_plans = part, whole
         g._plan_missing = lambda keys, stages=False: None
         g._tunnel_lines = lambda key: list(tunnels) if key == self.KEYS[0] else []
+        g._foreign = lambda key: None
         return g
 
     def test_a_part_set_is_kept_apart_from_the_whole_plans(self):
@@ -279,6 +292,22 @@ class PartSetTest(unittest.TestCase):
         self.assertEqual(g._part_set(self.KEYS, np.array([[5.0, 40.0]]))[0].whole, self.KEYS[:1])
         self.assertEqual(list(g.cells), self.KEYS[:1])
         self.assertEqual(g._part_set(self.KEYS, np.array([[5.0, -30.0]]))[0].whole, self.KEYS[:1])
+
+    def test_the_cells_of_a_part_set_count_as_planned_for_the_graph_alone(self):
+        """apply(planned_only) grades under the cells the whole plans would have been made of; the other readers of
+        the cells planned already read whole plans only."""
+        g = self.planner()
+        self.assertEqual(g._planned_keys(self.KEYS, parted=True), [])
+        g._part_set(self.KEYS, np.array([[5.0, 1.0]]))
+        self.assertEqual(g._planned_keys(self.KEYS, parted=True), self.KEYS)
+        self.assertEqual(g._planned_keys(self.KEYS), [])
+        # (a cell of a neighbouring region: noted with its own planner, as its whole plans would be kept there)
+        a, b = self.planner(), self.planner()
+        a._foreign = lambda key: b if key == self.KEYS[1] else None
+        b._foreign = lambda key: a if key == self.KEYS[0] else None
+        a._asked_parted(self.KEYS)
+        self.assertEqual((a.parted, b.parted), ({self.KEYS[0]}, {self.KEYS[1]}))
+        self.assertEqual(b._planned_keys(self.KEYS, parted=True), self.KEYS)
 
     def test_a_short_part_is_said_at_every_read(self):
         g = self.planner(short=True)
