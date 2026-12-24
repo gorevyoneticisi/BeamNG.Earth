@@ -200,7 +200,8 @@ class DecoderSetTest(unittest.TestCase):
                 self.assertIsNone(rc._decoder_id(SERVER))
 
     def test_native_lists_are_closed(self):
-        """decodesrc.rs: each file it names uses no other source of the crate than those it names, each item exists and
+        """decodesrc.rs: each file it names uses no other source of the crate than those it names (its submodules too), each
+        item exists and
         calls no other function of its file than those named."""
         whole, items = native_lists()
         self.assertGreater(len(whole), 20)
@@ -208,6 +209,7 @@ class DecoderSetTest(unittest.TestCase):
             text = strip_tests(native_text(name))
             if not name.endswith(".rs"):
                 continue
+            self.assertEqual(submodules(name, text) - whole, set(), f"{name} is made with these too")
             for used in crate_uses(name, text):
                 f, what = used
                 if f in whole:
@@ -283,6 +285,17 @@ def crate_uses(name, text):
         for w in whats:
             out.add((f or "lib.rs", parts[0] if parts else w))
     return {(f, w) for f, w in out if f != name and w not in ("Dm",)}
+
+
+def submodules(name, text):
+    """The files of the `mod name;` lines of a source of src/, by the compiler's places for them: its #[path], the
+    folder named after the source, the source's own folder (a file reached by #[path])."""
+    folder, out = os.path.dirname(name), set()
+    for path, mod in re.findall(r'(?m)^(?:#\[path = "([^"]+)"\]\s*)?(?:pub(?:\([a-z]+\))? )?mod (\w+);', text):
+        places = [f"{folder}/{path}"] if path else [f"{name[:-3]}/{mod}.rs", f"{folder}/{mod}.rs"]
+        places = [p.lstrip("/") for p in places]
+        out.add(next((p for p in places if os.path.isfile(os.path.join(NATIVE, p))), places[0]))
+    return out
 
 
 class Fixture(oj.JoinAtDecodeTest):

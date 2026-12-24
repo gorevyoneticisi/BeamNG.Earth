@@ -3,7 +3,7 @@
 //! other kernel, or of VERSION, keeps the decoded layers on disk.
 //!
 //! WHOLE: files hashed as they are. ITEMS: functions and constants of files that hold much else (lib.rs, 8000 lines).
-//! server/tests/test_roads_decoder.py checks both lists: every `crate::` / `super::` use in them stays inside them, and
+//! server/tests/test_roads_decoder.py checks both lists: every `crate::` / `super::` use and every `mod name;` in them stays inside them, and
 //! every kernel a decode calls is defined in them.
 
 use sha2::{Digest, Sha256};
@@ -13,6 +13,7 @@ const WHOLE: &[(&str, &str)] = &[
     ("dm.rs", include_str!("dm.rs")),
     ("dmmatmul.rs", include_str!("dmmatmul.rs")),
     ("geopoint.rs", include_str!("geopoint.rs")),
+    ("geopoint/core.rs", include_str!("geopoint/core.rs")),
     ("lanesections.rs", include_str!("lanesections.rs")),
     ("lanesjoin.rs", include_str!("lanesjoin.rs")),
     ("levels.rs", include_str!("levels.rs")),
@@ -26,6 +27,9 @@ const WHOLE: &[(&str, &str)] = &[
     ("polyproject.rs", include_str!("polyproject.rs")),
     ("pmtiles.rs", include_str!("pmtiles.rs")),
     ("roadlanes.rs", include_str!("roadlanes.rs")),
+    ("roadlanes/chains.rs", include_str!("roadlanes/chains.rs")),
+    ("roadlanes/flow.rs", include_str!("roadlanes/flow.rs")),
+    ("roadlanes/hash.rs", include_str!("roadlanes/hash.rs")),
     ("roadnet/cachecols.rs", include_str!("roadnet/cachecols.rs")),
     ("roadnet/lanesplit.rs", include_str!("roadnet/lanesplit.rs")),
     ("roadnet/pyfloat.rs", include_str!("roadnet/pyfloat.rs")),
