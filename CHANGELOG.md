@@ -6,11 +6,16 @@ What changed in each release of BeamNG.Earth, newest first.
 
 ### Fixed
 - Building a road tile should no longer stop with an error on very narrow paved roads (1.6 to 2.0 m wide): they now get no dip (sag) puddles, while their gutter and wheel-path puddles stay. Not yet checked in a game.
-
 - Railway bridges should no longer lie across the road under them: a long railway viaduct now rises over the roads it
   crosses (#1789, Interstate 95 at Philadelphia airport), and a track over a deep cutting keeps its level instead of
   dipping into it (#1761, Interstate 71 in Columbus). Not seen in a game yet.
 - Bridges: a map tile with bridge piers should now come out the same whatever was built before it. The piers and truss beams were drawn in the order their bridges happened to be worked out, so the same tile could be saved as slightly different files. Not seen in a game yet.
+- In the United States, traffic should now stop at many stop signs it used to drive past. A crosswalk, sidewalk, path or driveway just before the junction was taken for another junction, so cars got no stop there. Signs on short links in the middle of divided roads are still ignored.
+- Generating ground textures may use less CPU time and peak memory, especially while map data is still loading.
+  Measured with synthetic blocks on Linux. In-game loading times have not been measured.
+- Reduced the chance of a patch without roads where a dirt or gravel road is near paved ones, with "French and European
+  road scenery" on (seen near Jodoigne, Belgium): the road tile there could fail every time it was built.
+
 ### Changed
 - Places you visited before should more often load from disk instead of being built again: the store of finished map pieces
   now takes up to a quarter of the download cache limit (between 2 and 10 GB, 5 GB with a 20 GB limit) instead of always 2 GB.
@@ -23,18 +28,6 @@ What changed in each release of BeamNG.Earth, newest first.
   (#1744, #1743). Not seen in a game yet.
 - Street lamps, level crossing signs and gates should no longer stand in the road: any that ended up inside the road as it is drawn is moved beside it, or left out where there is no room (GitHub #1428, #1300, #1655, #667). Guard rail pieces that crossed or ran inside the lanes are left out too. Checked on generated tiles, not yet seen in a game.
 - Mapped paved driveways no longer get road-lane wear or dirt-edge overlays that can extend onto the street.
-
-## Unreleased
-
-### Fixed
-- In the United States, traffic should now stop at many stop signs it used to drive past. A crosswalk, sidewalk, path or driveway just before the junction was taken for another junction, so cars got no stop there. Signs on short links in the middle of divided roads are still ignored.
-- Generating ground textures may use less CPU time and peak memory, especially while map data is still loading.
-  Measured with synthetic blocks on Linux. In-game loading times have not been measured.
-
-- Reduced the chance of a patch without roads where a dirt or gravel road is near paved ones, with "French and European
-  road scenery" on (seen near Jodoigne, Belgium): the road tile there could fail every time it was built.
-### Changed
-
 - Roads and railways should build faster while a map source cannot be reached (a download server down or blocked): the
   server no longer works out the same unfinished road details again and again until the source answers. Nothing changes
   while every source answers. Not tested in the game yet.
