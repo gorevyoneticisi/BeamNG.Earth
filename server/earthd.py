@@ -5892,7 +5892,8 @@ class Server:
         t1 = time.perf_counter()
         photo = []
         canopies = []                       # (its canopy version, for the revisit cache: _base_keep)
-        getattr(self, "base_walk", set()).discard((getattr(anchor, "id", None), cx, cy))   # (its pads: the ones known now)
+        if hasattr(self, "base_walk"):
+            self.base_walk.discard((getattr(anchor, "id", None), cx, cy))      # (its pads: the ones known now)
         plain = URGENT_ELSEWHERE and urgent       # (analyses on: its photo without them at once, then refreshed)
         # (a block in use built again (gas station pads, a refresh): its photo under a new name, as base_refresh's. The
         # engine watches the photo it shows: written over in place, it reloaded it and froze for good in its

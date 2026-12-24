@@ -91,6 +91,8 @@ GATED_WRITES_OK = {
         "the count of base photos made in a block process (the photo pipeline's own bookkeeping)",
     ("BNE_GEN_GROUND", ("earthd", "Server._base_in"), "self.base_stale.add"):
         "the block's photo marked to be made again with the imagery analyses (base_refresh: the photo pipeline's)",
+    ("BNE_GEN_GROUND", ("earthd", "Server._base_photo"), "self.base_walk.discard"):
+        "which blocks' photos wait for a repaint of their path strips (Server.walk_release), read by the repaint alone",
     ("BNE_GEN_GROUND", ("earthd", "Server._base_photo"), "self.base_stale.add"):
         "the block's photo marked to be made again when its snow changed after the job's snapshot (base_refresh: the "
         "photo pipeline's, tq279)",
