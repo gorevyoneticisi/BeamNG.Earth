@@ -31,6 +31,9 @@ What changed in each release of BeamNG.Earth, newest first.
 - Roads and railways should build faster while a map source cannot be reached (a download server down or blocked): the
   server no longer works out the same unfinished road details again and again until the source answers. Nothing changes
   while every source answers. Not tested in the game yet.
+- Germany: the server should spend less time on a map cell whose lidar heights are not there yet. Each time such a cell's
+  roads were asked for, all of them were matched against the official road survey again; now each road is matched once
+  (#2146). The roads should look the same. Tested without the game.
 
 ## 1.11.6 beta (2026-12-21)
 

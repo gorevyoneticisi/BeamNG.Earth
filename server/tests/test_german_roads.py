@@ -363,6 +363,36 @@ class GermanRoadsTest(unittest.TestCase):
         self.assertEqual(cold.kind, "cobble")
         self.assertEqual(found, cold)
 
+    def test_a_road_is_matched_once_and_gives_the_same_specs(self):
+        # (GitHub #2146: a cell read short matched every road again at every ask for its specs)
+        write_shard(self.tmp.name, [(EAST, 20.0, 2, 1, 3, 0), ([(-400.0, 60.0), (400.0, 60.0)], 5.0, 2, 1, 5, 0)])
+
+        def made():
+            return features([[(-300.0, 8.0), (300.0, 8.0)], [(300.0, -8.0), (-300.0, -8.0)],
+                             [(-300.0, 60.5), (300.0, 60.5)], [(-300.0, 200.0), (300.0, 200.0)]],
+                            ["primary", "primary", "residential", "residential"], oneway=[0, 1],
+                            names=["Mainzer Straße", "Mainzer Straße", "A", "B"])
+        want = self.specs(made())
+        f = made()
+        f.__dict__["_lidar_rule"] = True            # (never remembered whole: roads._road_specs_kept)
+        with mock.patch.object(germanroads, "surveyed", side_effect=germanroads.surveyed) as calls:
+            for _ in range(3):
+                self.assertEqual(roads.road_specs(f), want)
+            self.assertEqual(calls.call_count, 4)
+            # another direction or median is another question, not the kept answer
+            sp = want[0]
+            for other in (sp._replace(oneway=False), sp._replace(median=None), sp._replace(median=sp.median + 1.0)):
+                germanroads.adjust_specs(f, [other, None, None, None])
+            self.assertEqual(calls.call_count, 7)
+
+    def test_a_shard_that_comes_later_is_not_missed(self):
+        f = features([[(-300.0, 0.0), (300.0, 0.0)]], ["secondary"])
+        sp = roads.Spec(6.0, "paved", False, "secondary", False)
+        with mock.patch.object(germanroads, "shard", return_value=None):
+            self.assertEqual(germanroads.adjust_specs(f, [sp])[0].width, 6.0)
+        write_shard(self.tmp.name, [(EAST, 6.5, 2, 1, 4, 0)])
+        self.assertEqual(germanroads.adjust_specs(f, [sp])[0].width, 6.5)
+
     def test_no_shard_changes_nothing(self):
         f = features([[(-300.0, 0.0), (300.0, 0.0)]], ["secondary"])
         self.assertEqual(self.specs(f)[0].width, roads.carriageway("secondary", "paved", False))

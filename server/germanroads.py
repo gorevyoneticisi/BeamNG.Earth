@@ -452,6 +452,18 @@ def surveyed(ax, lonlat, oneway, paired=None):
     return None, None, surf, False
 
 
+def _surveyed_road(feats, ax, i, a, b, sp):
+    """surveyed of road i (its points a to b, its spec sp) along feats' own axes ax (axes_for), kept on feats: it reads
+    the road's line, ax and sp's oneway and median alone. A cell's specs made while anything read was short (the lidar
+    rule) are not remembered (roads._road_specs_kept), and every ask for them matched every road again (GitHub
+    #2146)."""
+    memo = feats.__dict__.setdefault("_de_surveyed", {})
+    key = (i, bool(sp.oneway), sp.median)
+    if key not in memo:
+        memo[key] = surveyed(ax, feats.lonlat[a:b], *key[1:])
+    return memo[key]
+
+
 def adjust_specs(feats, specs):
     """specs with what Germany's surveyed axes say where the map says nothing (module docstring)."""
     if not ON or not any(sp is not None for sp in specs):
@@ -473,7 +485,7 @@ def adjust_specs(feats, specs):
         b = feats.coord_off[feats.ring_off[feats.part_off[i + 1]]]
         if b - a < 2:
             continue
-        got = surveyed(ax, feats.lonlat[a:b], bool(sp.oneway), sp.median)
+        got = _surveyed_road(feats, ax, i, a, b, sp)
         if got is None:
             continue
         width, lanes, surf, halved = got
@@ -573,7 +585,7 @@ def surveyed_width(feats, i, sp):
     a = feats.coord_off[feats.ring_off[feats.part_off[i]]]
     b = feats.coord_off[feats.ring_off[feats.part_off[i + 1]]]
     if ax is not None and b - a >= 2 and not roads.is_ring(feats, i):
-        r = surveyed(ax, feats.lonlat[a:b], bool(sp.oneway), sp.median)
+        r = _surveyed_road(feats, ax, i, a, b, sp)
         if r is not None and r[0] is not None and WIDTH_M[0] <= r[0] <= WIDTH_M[1] \
                 and r[0] >= LANE_MIN_M * (sp.lanes or 1):
             got = float(r[0])
