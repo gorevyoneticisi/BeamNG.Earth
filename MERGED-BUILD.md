@@ -269,6 +269,19 @@ before each run, both versions back to back. First number: laptop limited to 35 
 | Rothenburg 2 km | 36 %, 34 % | 34 %, 33 % | 0 of 12 | 0 of 12 |
 | Istanbul 2 km | 28 %, 23 % | 24 %, 21 % | 0 of 12 | 0 of 12 |
 
+Against the OFFICIAL version (upstream dev 8c09ea1d64a, native module built the same way): 24 December, turbo mode, three
+runs of each in changing order, first visits, medians. This is the comparison that counts for the project.
+
+| Drive | CPU-s official | this build | Peak GB official | this build | Late or missing road tiles official | this build |
+|---|---|---|---|---|---|---|
+| Istanbul 2 km | 1060 | 728 (-31 %) | 11.9 | 8.6 (-27 %) | 0 of 12 | 0 |
+| Berlin 2 km | 1513 | 975 (-36 %) | 12.5 | 9.7 (-22 %) | 13 of 13 | 1 |
+| Yokohama 2 km | 1849 | 991 (-46 %) | 14.9 | 10.5 (-29 %) | 9 of 9 | 5 |
+| Miami Beach 3 km | 666 | 404 (-39 %) | 9.3 | 5.3 (-43 %) | 0 of 13 | 0 |
+
+Mean: 38 % less CPU, 31 % less peak memory. The goal of 50 % is not reached. The drives have a fixed length, so where the
+official version did not finish its roads the work done is not equal. Not measured: frame time, a stay until all is loaded.
+
 Tests: 747 server test files, no failure that the build of 22 December does not have. test_integration_drive: 5 parts pass, 4 fail
 at "no prune of the previous anchor's files was observed"; the one of the four tried on that build fails there too.
-Not solved: Yokohama's first visit still has late roads, and it goes over the 8 GB set. Not yet tried in the game.
+Not solved: Yokohama's first visit still has late roads, and it goes over the 8 GB set. Installed on 24 December and played once by its user: loads faster, more playable, CPU still at 100 % at times.
