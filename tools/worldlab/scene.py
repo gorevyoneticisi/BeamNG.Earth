@@ -33,8 +33,8 @@ KIND_OF = {"deck": "deck", "bld": "building", "bld2": "building", "bld3": "build
            "railcol3": "collision", "buscol": "collision",
            # (BeamNG.Earth-Merged: field boundaries, hedges and street name signs)
            "streets": "sign", "boundary": "barrier", "boundary2": "barrier", "boundary3": "barrier", "boundary4": "barrier",
-           "hedge": "hedge", "hedge2": "hedge", "hedge3": "hedge", "hedge4": "hedge",
-           "hedgeStock": "hedge", "hedgeStock2": "hedge", "hedgeStock3": "hedge", "hedgeStock4": "hedge"}
+           "hedge": "vegetation", "hedge2": "vegetation", "hedge3": "vegetation", "hedge4": "vegetation",
+           "hedgeStock": "vegetation", "hedgeStock2": "vegetation", "hedgeStock3": "vegetation", "hedgeStock4": "vegetation"}
 NUMBERED = re.compile(r"(deckCol|cliffCol|cliffStrip|cliff)\d*")
 NUMBERED_KIND = {"deckCol": "collision", "cliffCol": "collision", "cliffStrip": "cliff", "cliff": "cliff"}
 FAR_KINDS = {"bldfar": "F", "bldsky": "S", "brfar": "B", "bldpack": "P", "bldhz": "H"}
