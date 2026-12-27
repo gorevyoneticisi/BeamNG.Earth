@@ -1,0 +1,58 @@
+name: worldlab each branch
+# Fork only: one place's world from one pack, by split/base and by each split branch alone. Only text is uploaded, no map data.
+on:
+  push:
+    branches: ["ci/worldlab-each"]
+permissions:
+  contents: read
+env:
+  BNE_TELEMETRY: "off"
+  BRANCHES: crossings out-of-reach rail-nodes worker-memory place-lookups native-loops airports far-tiles decoded-roads
+jobs:
+  each:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 330
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r server/requirements.txt
+      - name: Pack
+        run: |
+          tool=$(git rev-parse HEAD); mkdir -p out
+          git checkout -q -f --detach origin/split/base; python tools/build_native.py --fast
+          git worktree add -q --detach ../w-base origin/split/base
+          for m in server/earthfast.abi3.so server/earthfast.pyd; do git diff --quiet -- $m || cp $m ../w-base/$m; done
+          git checkout -q -f $tool
+          python tools/worldlab pack 40.0690 -80.7230 --radius 4 --timeout 2400 --out ../place.zip
+          python tools/worldlab capture --pack ../place.zip --timeout 2400 --server-dir ../w-base/server --out ../cap-base > out/capture-base.txt 2>&1
+      - name: Each branch
+        run: |
+          tool=$(git rev-parse HEAD); bad=0
+          for b in $BRANCHES; do
+            git checkout -q -f --detach origin/split/$b; python tools/build_native.py --fast > out/build-$b.txt 2>&1 || { echo "build $b failed"; bad=1; git checkout -q -f $tool; continue; }
+            git worktree add -q --detach ../w-x origin/split/$b
+            for m in server/earthfast.abi3.so server/earthfast.pyd; do git diff --quiet -- $m || cp $m ../w-x/$m; done
+            git checkout -q -f $tool
+            echo "== base against $b $(git rev-parse --short origin/split/$b) $(cat ../w-x/server/earthfast.abi3.so ../w-x/server/earthfast.pyd | sha256sum | cut -c1-12)"
+            if python tools/worldlab capture --pack ../place.zip --timeout 2400 --server-dir ../w-x/server --out ../cap-x > out/capture-$b.txt 2>&1; then
+              python tools/worldlab compare ../cap-base ../cap-x | tee out/compare-$b.txt || bad=1
+            else echo "capture $b failed"; tail -20 out/capture-$b.txt; bad=1; fi
+            rm -rf ../cap-x; git worktree remove --force ../w-x
+          done
+          exit $bad
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: each-${{ matrix.os }}
+          path: out/*.txt
