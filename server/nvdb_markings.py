@@ -17,7 +17,7 @@ import staging
 
 
 ON = os.environ.get("BNE_NVDB_MARKINGS", "off").lower() in ("on", "1", "true")
-NATIVE = 682
+NATIVE = 704
 TTL_S = 14 * 86400
 API = "https://nvdbapiles.atlas.vegvesen.no/vegobjekter/api/v4/vegobjekter/99"
 HEADERS = {"X-Client": "BeamNG.Earth", "Accept": "application/json"}

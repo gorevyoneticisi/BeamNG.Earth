@@ -518,6 +518,7 @@ def build(frame, feats_list, elev, centre, urban_fn=None, window=WINDOW_M, decks
     service_fids = set()    # service/driveway roads: interior points of the road they touch, not real junctions
     pieces = {}             # fid -> [ground part (k, 2)]: the road tiles' roads (designs._arm_line: an arm's own road)
     ring_cands = []         # the roads the road tiles draw (fid, spec, pts, None): roundabout rings (islands.ring_fids)
+    ring_ground, ring_cut = [], False   # their ground parts alone, and whether any of them is cut by a deck or tunnel
     approaches = {}         # (connector, fid, end) -> (graph node next to it, traffic comes in)
     pending = {}            # name -> (x, y) of nodes whose z is still to sample
     node_fid = {}           # name -> the feature it was made on (its deck, if any)
@@ -566,6 +567,8 @@ def build(frame, feats_list, elev, centre, urban_fn=None, window=WINDOW_M, decks
                 continue
             # A distant copy can share the ID of a longer road through this window.
             seen.add(fid)
+            if rspecs[i] is not None:
+                ring_cands.append((fid, rspecs[i], np.column_stack([p, np.zeros(len(p))]), None))
             if spec.cls == "service":
                 service_fids.add(fid)
             seg = dnp.hypot(*np.diff(p, axis=0).T)
@@ -576,7 +579,10 @@ def build(frame, feats_list, elev, centre, urban_fn=None, window=WINDOW_M, decks
             if rspecs[i] is not None:
                 tp = roads.joint_desc(copies.get(fid, [(feats, i)]),
                                       lambda f: roads.road_tapers(f, urban_fn, widths, left_hand))
-                for ring_ll in roads.ground_parts(feats, i):
+                grounds = roads.ground_parts(feats, i)
+                whole = bool(grounds) and np.array_equal(grounds[0], parts[0][0])   # (the line the edges are made on)
+                ring_cut |= not whole
+                for k, ring_ll in enumerate(grounds):
                     ring_ll = placement.ring(frame, feats, i, np.asarray(ring_ll, np.float64), rspecs[i], fid)
                     if len(ring_ll) < 2:
                         continue
@@ -584,9 +590,11 @@ def build(frame, feats_list, elev, centre, urban_fn=None, window=WINDOW_M, decks
                     ws = roads.taper_widths(rspecs[i].width, tp, ring_ll[:, 0], ring_ll[:, 1])
                     half = rspecs[i].width / 2 if ws is None else (ws[:-1] + ws[1:]) / 4
                     carriage.append((half, np.column_stack([ge, gn])))
-                    # the ring candidates are these ground parts, as the road tiles' (roads.build_tile): with the whole
-                    # line, a viaduct over a roundabout ran "through" it and the ring was left two-way (GitHub #1703)
-                    ring_cands.append((fid, rspecs[i], np.column_stack([ge, gn, np.zeros(len(ge))]), None))
+                    # (a piece that is not the whole line gets an id of its own: a loop it closes says nothing of the
+                    # direction of the feature's other pieces, nor of its first part, the only one with edges;
+                    # zero-padded: ring_directions sorts by id, and the pieces keep their order)
+                    ring_ground.append((fid if whole and k == 0 else f"{fid}\n{k:06d}", rspecs[i],
+                                        np.column_stack([ge, gn, np.zeros(len(ge))]), None))
                     carriage_ll.append(ring_ll)
                     pieces.setdefault(fid, []).append(carriage[-1][1])
             if bspecs[i] is not None and _has_parts(decks, fid):
@@ -805,6 +813,12 @@ def build(frame, feats_list, elev, centre, urban_fn=None, window=WINDOW_M, decks
 
     import islands
     ring = islands.ring_directions(ring_cands, left_hand)
+    if ring_cut:
+        # and the rings on the ground parts, as the road tiles find them: with whole lines a viaduct over a roundabout
+        # ran "through" it and the ring was left two-way (GitHub #1703). The whole lines' answer goes first: a ring
+        # partly on a bridge is closed only there
+        ground = islands.ring_directions(ring_ground, left_hand)
+        ring = {**{f: d for f, d in ground.items() if f in seen}, **ring}
     ring_nodes = {nm for fid, e in zip(edge_fids, edges) if fid in ring for nm in e[:2]}
     for fid, e in zip(edge_fids, edges):
         if fid in ring:
@@ -1419,8 +1433,9 @@ TURN_ON_RED = {"US", "CA"}
 MPH_COUNTRIES = {"US", "PR", "VI", "GU", "AS", "MP", "UM", "GB", "IM", "JE", "GG", "LR", "MM",
                  "AG", "BS", "BZ", "DM", "GD", "KN", "LC", "VC", "MH", "FM", "PW"}
 # (the red + amber phase before green; not the Netherlands, whose signals go from red straight to green: from
-# svenegaming-glitch's PR #1214)
-RED_YELLOW = {"GB", "IE", "DE", "AT", "CH", "LI", "BE", "LU", "DK", "NO", "SE", "FI", "IS", "PL", "CZ", "SK",
+# svenegaming-glitch's PR #1214; nor Belgium: KB 1 December 1975 art. 61.3.1, amber after green, red after amber, green
+# after red)
+RED_YELLOW = {"GB", "IE", "DE", "AT", "CH", "LI", "LU", "DK", "NO", "SE", "FI", "IS", "PL", "CZ", "SK",
               "HU", "SI", "HR", "BA", "RS", "ME", "MK", "AL", "RO", "BG", "LT", "LV", "EE", "UA", "BY", "RU", "IL"}
 
 

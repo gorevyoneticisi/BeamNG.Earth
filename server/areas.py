@@ -576,7 +576,8 @@ class Areas:
         decode ("osmtags", CELL_Z, x, y: the run's weekly tag shard tile; a tag host down left the roads cell done
         without them), the measured buildings for the buildings cells in France ("bdtopo") and Hong Kong ("hkbuildings";
         GitHub #1573: asked inside the buildings cell's step at a kind the WFS's policy refused, and that never told
-        the area), and Hong Kong's street lamps for the infrastructure cells ("hklamps", PR #1492)."""
+        the area) and Hong Kong's street lamps for the infrastructure cells there ("hklamps": the world tiles' lamps,
+        asked inside the infrastructure cell's step before GitHub #1573)."""
         md = self.s.mapdata
         if md is None:
             return []
@@ -667,8 +668,8 @@ class Areas:
         im = self.s.imagery
         sizes = self._sizes()
         req = {}
-        missing = {"cell": set(), "layer": 0, "dem": 0, "img": 0, "fuel": 0, "bdtopo": 0, "hkbuildings": 0, "hklamps": 0,
-                   "osmtags": 0}
+        missing = {"cell": set(), "layer": 0, "dem": 0, "img": 0, "fuel": 0, "bdtopo": 0, "hkbuildings": 0,
+                   "hklamps": 0, "osmtags": 0}
         dl = disk = 0.0
         for st in steps:
             if st[0] == "cell":
@@ -1301,8 +1302,8 @@ class Areas:
             except (netfetch.Deferred, netfetch.RateLimited, netfetch.Offline):
                 raise
             except Exception as e:
-                what = MEASURED[kind][0] if kind in MEASURED else {"hklamps": "Hong Kong's street lamps"}.get(
-                    kind, "OpenStreetMap road tags")
+                what = (MEASURED[kind][0] if kind in MEASURED else
+                        "Hong Kong's street lamps" if kind == "hklamps" else "OpenStreetMap road tags")
                 raise Short(f"{what}: {reason(e)}") from e
             return
         if kind == "cell":

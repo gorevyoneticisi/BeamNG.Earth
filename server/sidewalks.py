@@ -156,6 +156,8 @@ CURB_STRIPS = STRIPS[:3]
 # the curb height counted too, so ramps keep their shape).
 LEAN = (0, 2, 5, 6, 7)
 LEAN_STRIPS = tuple((i, i + 1, 0, 0.0, 0.0) for i in range(len(LEAN) - 1))
+SLAB_STRIPS = ((0, 1, 0, V_BAND_LOW, V_LIGHT_LOW), (1, 2, 1, V_SLAB_IN, V_SLAB_OUT),
+               (2, 3, 0, V_LIGHT_LOW, V_BAND_LOW))
 LEAN_TOL_M = 0.03
 END_TAPER_M = 1.35
 
@@ -241,10 +243,17 @@ def _soft_parts(p):
         s = section(a, b, 6)
         tip, direction = sample(s)
         # (v2: the tip at the reveal and back drop where it meets the middle: one cross-section there)
-        pr = profile(h if hv is None else float(dnp.interp(b if start else a, stations, hv)), w)
+        end = b if start else a
+        reveal = h if hv is None else float(dnp.interp(end, stations, hv))
         drop = v2.get("drop") if v2 is not None else None
-        if hv is not None and drop is not None and len(drop) == len(stations):
-            d = float(dnp.interp(b if start else a, stations, np.asarray(drop, np.float64)))
+        d = float(dnp.interp(end, stations, np.asarray(drop, np.float64))) \
+            if hv is not None and drop is not None and len(drop) == len(stations) else np.nan
+        flat_slab = bool(v2 and v2.get("vertical_back"))
+        if flat_slab:
+            top = reveal + w * CROSS_SLOPE
+            pr = np.array([[0., -SINK], [0., reveal], [w, top], [w, top - d if np.isfinite(d) else -SINK]])
+        else:
+            pr = profile(reveal, w)
             if np.isfinite(d):
                 pr[7] = (w + BACK_RUN * d, pr[6][1] - d)
         points = tip[:, None, :] + np.concatenate(
@@ -252,7 +261,7 @@ def _soft_parts(p):
             axis=2)
         t = (s - a) / width if start else (b - s) / width
         weight = (t * t) * (3 - 2 * t)
-        tips.append((points, weight, s - lo, direction, pr, slab))
+        tips.append((points, weight, s - lo, direction, pr, slab, flat_slab))
     return centre, tips
 
 
@@ -454,8 +463,7 @@ class Builder:
                 v = np.asarray(v, np.float64).reshape(-1)
                 return v if len(v) == n else np.full(n, default, np.float64)
             if v2.get("vertical_back"):
-                if getattr(fast._ef, "MAPPED_FOOTPATH_PROFILE", 0) != 1:
-                    raise fast.NativeMissing("Mapped footpaths need the updated sidewalk_mesh2 kernel. " + fast.REBUILD)
+                fast.require(704, "mapped footpath slabs (sidewalk_mesh2 kind 2)")
                 kind = 2
             kinds.append(kind)
             pts.append(np.asarray(P, np.float64)[:, :3])
@@ -562,14 +570,18 @@ class Builder:
         samples = np.concatenate([points.reshape(-1, 3) for points, *_ in tips])
         z = np.asarray(self.ground(samples[:, 0], samples[:, 1])) if self.ground is not None else None
         full, lean, k = [drawn], [collision], 0
-        for points, weight, stations, direction, pr, slab in tips:
+        for points, weight, stations, direction, pr, slab, flat_slab in tips:
             count = points.shape[0] * points.shape[1]
             ground = points[:, :1, 2] + SINK if z is None else z[k:k + count].reshape(points.shape[:2])
             ground = np.where(np.isfinite(ground), ground, points[:, :1, 2] + SINK)
             points[:, :, 2] = weight[:, None] * points[:, :, 2] + (1 - weight[:, None]) * (ground - .005)
-            full.append(_tip_mesh(points, stations, direction, pr, STRIPS, self.origin, slab))
+            strips = SLAB_STRIPS if flat_slab else STRIPS
+            full.append(_tip_mesh(points, stations, direction, pr, strips, self.origin, slab))
             if self.col is not None:
-                lean.append(_tip_mesh(points[:, LEAN], stations, direction, pr[list(LEAN)], LEAN_STRIPS, self.origin))
+                if flat_slab:
+                    lean.append(_tip_mesh(points, stations, direction, pr, strips, self.origin))
+                else:
+                    lean.append(_tip_mesh(points[:, LEAN], stations, direction, pr[list(LEAN)], LEAN_STRIPS, self.origin))
             k += count
         return self._join(full), self._join(lean)
 
@@ -579,12 +591,18 @@ class Builder:
 
     def write(self, path):
         P, T, UV, M = self.arrays()
-        return cdae.write(path, P, T, uvs=UV, material=list(self.materials), tri_materials=M, object_name="walk")
+        return write_mesh(path, P, T, UV, list(self.materials), M)
 
     def write_collision(self, path):
         """The lean collision mesh (Builder(collision=True)) as a never-drawn collision shape."""
         P, T, UV, M = self.col.arrays()
-        return cdae.write(path, P, T, uvs=UV, material=MATERIALS[0], collision_only=True)
+        return write_mesh(path, P, T, UV, MATERIALS[0], collision=True)
+
+
+def write_mesh(path, points, triangles, uv, materials, tri_materials=None, *, collision=False):
+    """Export the swept profiles. General mesh closure can span long kerb and tile-edge loops with planar faces."""
+    return cdae.write(path, points, triangles, uvs=uv, material=materials, tri_materials=tri_materials,
+                      object_name="walk", collision_only=collision, close=False)
 
 
 class _Lean:

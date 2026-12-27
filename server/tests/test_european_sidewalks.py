@@ -122,6 +122,30 @@ class EuropeanSidewalksTest(unittest.TestCase):
         self.assertGreater(len(faces), 0)
         self.assertGreater(len(builder.col.arrays()[1]), 0)
 
+    def test_australian_mapped_sidewalks_use_low_concrete_and_keep_mapped_details(self):
+        feats = self.features([[(20, y), (175, y)] for y in (100, 110, 120)], ["footway"] * 3,
+                              surfaces=[(1, "paving_stones"), (2, "gravel")], widths=[(1, 2.2)],
+                              subclasses=[(i, "sidewalk") for i in range(3)])
+        walks = []
+        with mock.patch.dict(os.environ, {"BNE_MAPPED_FOOTPATHS": "on"}):
+            roads.build_tile(geodesy.EnuFrame(LAT, LON), 0, 0, [feats], test_roads.flat, walks=walks,
+                             country="AU", left_hand=True)
+        by_id = {w["fid"]: (w["w"], w["height"], w["surface"]) for w in walks}
+        self.assertEqual(set(by_id), {"id000", "id001"})
+        self.assertEqual(by_id["id000"], (1.5, .02, "concrete"))
+        self.assertAlmostEqual(by_id["id001"][0], 2.2)
+        self.assertEqual(by_id["id001"][1:], (.02, "pavers"))
+        slab = next(w for w in walks if w["fid"] == "id000")
+        builder = sidewalks.Builder((0., 0., 0.), collision=True)
+        builder.add_walk(slab, roads.SIDEWALK["w"])
+        p, triangles, _, mats = builder.arrays()
+        faces = p[triangles]
+        normals = np.cross(faces[:, 1] - faces[:, 0], faces[:, 2] - faces[:, 0])
+        top = normals[:, 2] > 1e-6
+        self.assertTrue(top.any())
+        self.assertTrue(np.all(mats[top] == builder.materials.index("sidewalk1")))
+        self.assertGreater(len(builder.col.arrays()[1]), 0)
+
     def test_mapped_slab_clears_a_cross_slope_across_its_width(self):
         pts = np.array([[0., 0., 0.], [20., 0., 0.]])
         for bank, ridge in ((-.18, False), (.18, False), (0., True)):
@@ -167,6 +191,16 @@ class EuropeanSidewalksTest(unittest.TestCase):
         for walk in walks:
             self.assertTrue(all(roads._seg_dist_min(np.array([[38., 92.], [46., 109.]]), p) >= 3.
                                 for p in walk["pts"][:, :2]))
+
+    def test_short_mapped_slab_survives_unrelated_driveway(self):
+        feats = self.features([[(40, 100), (40.7, 100)]], ["footway"],
+                              surfaces=[(0, "concrete")], widths=[(0, 1.5)])
+        with mock.patch.dict(os.environ, {"BNE_MAPPED_FOOTPATHS": "on"}):
+            walks, _, _ = self.build(feats)
+        self.assertEqual(len(walks), 1)
+        roads.walk_drive_ranges(walks, [{"n": [[60., 90., 0.], [60., 110., 0.]], "w": 3.}])
+        self.assertEqual(len(walks), 1)
+        self.assertGreater(roads._length(walks[0]["pts"]), .5)
 
     def test_wide_mapped_slab_reaches_adjacent_geo_tile_with_v2_off(self):
         from blockworker import _clip_mesh
@@ -276,6 +310,17 @@ class EuropeanSidewalksTest(unittest.TestCase):
         self.assertEqual(roads.dual_carriageways(feats, specs), specs)
         paired = roads.dual_carriageways(feats, [spec._replace(oneway=True, dir=1) for spec in specs])
         self.assertTrue(all(sp.median is not None for sp in paired))
+
+    def test_belgian_sidewalks_are_paved_with_slabs_pavers_or_sett(self):
+        got = [europewalks.street_surface("BE", f"Straat {n}", "residential", 4.35, 50.85, "Brussel")
+               for n in range(400)]
+        self.assertEqual(set(got), {"slabs", "pavers", "stone"}, "never the fallback's asphalt")
+        self.assertLess(got.count("stone"), 100, "sett is the exception")
+        self.assertEqual(got, [europewalks.street_surface("BE", f"Straat {n}", "residential", 4.35, 50.85, "Brussel")
+                               for n in range(400)], "stable per street")
+        spec = roads.Spec(5.8, "paved", False, "secondary", False)
+        walks = europewalks.village_walks(spec, "BE", "both")
+        self.assertEqual({w.surface for w in walks}, {"pavers"})
 
     def test_divided_street_keeps_its_curbs_and_receives_the_surface_palette(self):
         feats = self.features([[(20, 100), (180, 100)], [(180, 130), (20, 130)]], ["secondary"] * 2)

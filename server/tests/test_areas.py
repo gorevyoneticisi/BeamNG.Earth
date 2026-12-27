@@ -827,51 +827,6 @@ class AreasTest(unittest.TestCase):
         self.assertEqual(b.message()["areas"][0]["msg"], "")
         self.assertEqual(src.disk, set(cells))
 
-    def test_hong_kongs_measured_buildings_are_steps_of_their_own_as_frances_are(self):
-        """The Lands Department's heights (hkbuildings.py) follow bdtopo's flow: a step per buildings cell in Hong Kong,
-        counted under its own name and host in the estimate; one that cannot be had is short (the cell's map data
-        stored, asked again later) and done once the records are on disk."""
-        s = StubServer()
-
-        class Src:
-            def __init__(self):
-                self.disk, self.calls = set(), []
-                self.fail = netfetch.HostUnavailable("down", "u", "portal.csdi.gov.hk")
-
-            def wanted(self, key):
-                return True
-
-            def on_disk(self, key):
-                return tuple(key) in self.disk
-
-            def load(self, key, kind="demand", raise_errors=False):
-                self.calls.append((tuple(key), kind, raise_errors))
-                if self.fail is not None:
-                    raise self.fail
-                self.disk.add(tuple(key))
-        s.mapdata.hkbuildings = src = Src()
-        a, _ = self.make(server=s)
-        steps = a.steps(BOX)
-        hk = [st for st in steps if st[0] == "hkbuildings"]
-        cells = sorted({st[1:4] for st in steps if st[0] == "cell"})
-        self.assertEqual(sorted(st[1:4] for st in hk), cells, "one per buildings cell")
-        p = a.plan(*BOX)
-        self.assertEqual(p["missing"], sum(1 for st in steps if st[0] in ("cell", "dem", "hkbuildings")))
-        self.assertIn(["portal.csdi.gov.hk", len(hk)], [[h, r] for h, r, _d in p["hosts"]])
-        with mock.patch.object(areas, "PASS_RETRY_S", 1e6), mock.patch.object(areas, "PASS_RETRY_MIN_S", 1e6):
-            a.start()
-            a.add(*BOX)
-            self.assertTrue(wait_for(lambda: "short" in a.message()["areas"][0]["msg"]))
-            a.close()
-        self.assertIn("Hong Kong's measured buildings:", a.message()["areas"][0]["msg"])
-        self.assertEqual({(c[1], c[2]) for c in src.calls}, {("predownload", True)})
-        self.assertEqual(len(s.mapdata.got), sum(1 for st in steps if st[0] == "cell"), "the cells' data stored")
-        src.fail = None
-        with mock.patch.object(areas, "PASS_RETRY_S", 0.0):
-            b, _ = self.make(server=s, start=True)
-            self.assertTrue(wait_for(lambda: b.message()["areas"][0]["state"] == "done"))
-        self.assertEqual(src.disk, set(cells))
-
     def test_hong_kongs_street_lamps_are_steps_of_their_own(self):
         """Hong Kong's street lamp records (hklamps, the world tiles' lamps) were asked inside the infrastructure cell's
         step, which GitHub #1573 took out for France's: a step per cell there, after the cells, short when the host
@@ -915,6 +870,51 @@ class AreasTest(unittest.TestCase):
             b, _ = self.make(server=s, start=True)
             self.assertTrue(wait_for(lambda: b.message()["areas"][0]["state"] == "done"))
         self.assertEqual(b.message()["areas"][0]["msg"], "")
+        self.assertEqual(src.disk, set(cells))
+
+    def test_hong_kongs_measured_buildings_are_steps_of_their_own_as_frances_are(self):
+        """The Lands Department's heights (hkbuildings.py) follow bdtopo's flow: a step per buildings cell in Hong Kong,
+        counted under its own name and host in the estimate; one that cannot be had is short (the cell's map data
+        stored, asked again later) and done once the records are on disk."""
+        s = StubServer()
+
+        class Src:
+            def __init__(self):
+                self.disk, self.calls = set(), []
+                self.fail = netfetch.HostUnavailable("down", "u", "portal.csdi.gov.hk")
+
+            def wanted(self, key):
+                return True
+
+            def on_disk(self, key):
+                return tuple(key) in self.disk
+
+            def load(self, key, kind="demand", raise_errors=False):
+                self.calls.append((tuple(key), kind, raise_errors))
+                if self.fail is not None:
+                    raise self.fail
+                self.disk.add(tuple(key))
+        s.mapdata.hkbuildings = src = Src()
+        a, _ = self.make(server=s)
+        steps = a.steps(BOX)
+        hk = [st for st in steps if st[0] == "hkbuildings"]
+        cells = sorted({st[1:4] for st in steps if st[0] == "cell"})
+        self.assertEqual(sorted(st[1:4] for st in hk), cells, "one per buildings cell")
+        p = a.plan(*BOX)
+        self.assertEqual(p["missing"], sum(1 for st in steps if st[0] in ("cell", "dem", "hkbuildings")))
+        self.assertIn(["portal.csdi.gov.hk", len(hk)], [[h, r] for h, r, _d in p["hosts"]])
+        with mock.patch.object(areas, "PASS_RETRY_S", 1e6), mock.patch.object(areas, "PASS_RETRY_MIN_S", 1e6):
+            a.start()
+            a.add(*BOX)
+            self.assertTrue(wait_for(lambda: "short" in a.message()["areas"][0]["msg"]))
+            a.close()
+        self.assertIn("Hong Kong's measured buildings:", a.message()["areas"][0]["msg"])
+        self.assertEqual({(c[1], c[2]) for c in src.calls}, {("predownload", True)})
+        self.assertEqual(len(s.mapdata.got), sum(1 for st in steps if st[0] == "cell"), "the cells' data stored")
+        src.fail = None
+        with mock.patch.object(areas, "PASS_RETRY_S", 0.0):
+            b, _ = self.make(server=s, start=True)
+            self.assertTrue(wait_for(lambda: b.message()["areas"][0]["state"] == "done"))
         self.assertEqual(src.disk, set(cells))
 
     def test_hkbuildings_load_says_why_for_a_saved_area(self):

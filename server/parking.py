@@ -29,10 +29,9 @@ PARK_CLASSES = {"residential", "tertiary", "secondary", "unclassified", "living_
 SPOT_LEN_M = 6.5            # a spot's length along the curb (US parallel parking: 6-7 m)
 SPOT_W_M = 2.5              # the stock spot size (city.sites.json: 2.5 x 6 x 3)
 CURB_OFF_M = 1.25           # the spot's centre this far from the curb into the road
-# countries whose streets get no curbside spots (their lots' and aisles' spots stay): Japan's streets are kept clear
-# (on-street parking needs a permit and is rare), and the stock parked cars stood along every Yokohama street, 615 of
-# them in 16 tiles (2026-12-20). BNE_NO_CURB_PARKING: a comma-separated list of ISO codes in its place ("" for none)
-NO_CURB_COUNTRIES = {c.strip().upper() for c in os.environ.get("BNE_NO_CURB_PARKING", "JP").split(",") if c.strip()}
+# Countries whose streets get no curbside spots (their lots' and aisles' spots stay). Japan: on-street parking needs a
+# permit and is rare, and the stock parked cars stood along every Yokohama street (615 spots in 16 tiles, 2026-12-20)
+NO_CURB_COUNTRIES = frozenset({"JP"})
 
 
 def curb_parking(country):

@@ -346,6 +346,33 @@ class ParkUnderstoryTest(unittest.TestCase):
         self.assertTrue(v.dir.replace("\\", "/").endswith("vegetation/" + want))
 
 
+class PlantationTest(unittest.TestCase):
+    """New Zealand's mapped needle-leaved forests are pines."""
+
+    def groups(self, leaf_type):
+        import json
+        from unittest import mock
+        md = FakeMapData()
+        if leaf_type:
+            w, s, e, n = KEY.bounds()
+            f = Feats(3, [[(w, s), (e, s), (e, n), (w, n), (w, s)]], ["forest"])
+            f.attrs["tags"] = np.array([json.dumps({"leaf_type": leaf_type})], object)
+            md.cd.layers["land"] = f
+        # (New Zealand moved over the fake cell at Baltimore; its mix all broad-leaved, so a pine is the forest's)
+        with mock.patch.object(veg, "NZ_BOX", (39.0, -77.0, 40.0, -76.0)), \
+                mock.patch.object(veg, "NZ_MIX", ((1.0, 0.0, 0.0, 0.0),) * len(veg.NZ_MIX)), \
+                mock.patch.object(veg, "NZ_PLANTATION_PINE", 1.0):
+            it = veg.Vegetation(md, None).cell(KEY)
+        trees = it.take(it.kind == veg.KIND_TREE)
+        self.assertGreater(len(trees), 0)
+        return set(trees.group.tolist())
+
+    def test_needle_leaved_forest_is_pine(self):
+        self.assertEqual(self.groups("needleleaved"), {veg.G_NZ_PINE})
+        for other in ("broadleaved", None):
+            self.assertNotIn(veg.G_NZ_PINE, self.groups(other), other)
+
+
 class RegionalTest(unittest.TestCase):
     def g(self, group, h, lat, lon, lcls, u=0.9):
         return int(veg.regional(np.array([group]), np.array([h]), np.array([lat]), np.array([lon]),
@@ -764,10 +791,13 @@ class CellKeyTest(unittest.TestCase):
     BASE_446_FOLDER = "1236904cf25d2336956796cf"
     # tq557 iso-F (Codex r7 P1-2, "RE-PLAN ONCE"): the identity of before plus "iso": revisit.ISO_EPOCH (a release
     # before may have masked a cell with the decision archive's road answers under the identity above).
-    ISO1_IDENT = ('{"canopy":"v2-ml3","dem":null,"facts":[35,"measured2","de-roads-v4"],"iso":1,"layers":{"roads":10},'
+    # And the bundled leaf type map's own hash (PR #1781, with vegetation.VERSION 36: every cell is made again then).
+    FOREST = "ef16c485d6f6bfd4c919d28b5b9ce99ed05950769e98296ecd9c89c756ceaa0e"
+    ISO1_IDENT = ('{"canopy":"v2-ml3","dem":null,"facts":[35,"measured2","de-roads-v4"],"forest":["' + FOREST +
+                  '"],"iso":1,"layers":{"roads":10},'
                   '"md":{"osmtags":"layercake","overture":"t","pipeline":1},"natural":"",'
                   '"switches":"da39a3ee5e6b4b0d","urban":false,"widths":null}')
-    ISO1_FOLDER = "b25f73a3a94b4604f5ee5300"
+    ISO1_FOLDER = "c887d3bb740cd146c3e5272f"
 
     def test_default_identity_is_db446ba51s_salted(self):
         """tq557 iso-C (Codex r5 P3): namespace () (archive off, a cache that never had it on): the cells' identity
@@ -783,11 +813,11 @@ class CellKeyTest(unittest.TestCase):
             v = veg.Vegetation(self.md(), self.tmp.name)
             text = json.dumps(v._ident(), sort_keys=True, separators=(",", ":"), default=veg._plain)
             self.assertEqual(text, self.ISO1_IDENT)
-            self.assertEqual(json.loads(text), dict(json.loads(self.BASE_446_IDENT), iso=1))
+            self.assertEqual(json.loads(text), dict(json.loads(self.BASE_446_IDENT), iso=1, forest=[self.FOREST]))
             self.assertEqual(v._folder(), self.ISO1_FOLDER)
-            self.assertEqual(v._path(KEY.x, KEY.y), os.path.join(self.tmp.name, "vegetation", "v35",
+            self.assertEqual(v._path(KEY.x, KEY.y), os.path.join(self.tmp.name, "vegetation", "v36",
                                                                  self.ISO1_FOLDER, str(KEY.x), f"{KEY.y}.npz"))
-            old = os.path.join(self.tmp.name, "vegetation", "v35", self.BASE_446_FOLDER, str(KEY.x), f"{KEY.y}.npz")
+            old = os.path.join(self.tmp.name, "vegetation", "v36", self.BASE_446_FOLDER, str(KEY.x), f"{KEY.y}.npz")
             built = []
 
             def build(x, y):

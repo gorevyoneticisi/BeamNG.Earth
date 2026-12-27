@@ -18,6 +18,9 @@ LOW_EDGE_HEIGHT = .045
 # Defaults for unknown surfaces, weighted by repetition. Reference photos
 # inform the palette; these weights are scenery choices, not survey statistics.
 PALETTES = {
+    # Belgium: of the 25130 OpenStreetMap sidewalks with a surface (Taginfo, 2026-12-22) 82 % are paving stones, 12 %
+    # sett, 3 % asphalt and 1 % concrete. Slabs against pavers is a scenery choice: OSM has one value for both.
+    "BE": ("slabs", "slabs", "slabs", "slabs", "pavers", "pavers", "pavers", "stone"),
     "ES": ("slabs", "pavers", "pavers", "concrete", "light_asphalt"),
     "FR": ("asphalt", "asphalt", "asphalt", "light_asphalt", "concrete", "slabs"),
     "GB": ("asphalt", "asphalt", "asphalt", "light_asphalt", "slabs"),
@@ -37,6 +40,8 @@ MAPPED_SURFACE = {
     "dirt": "gravel", "ground": "gravel", "unpaved": "gravel",
 }
 MAPPED_WALK_MAX_WIDTH = 12.
+AU_FOOTPATH_WIDTH = 1.5
+AU_FOOTPATH_REVEAL = .02
 
 
 class Walk(NamedTuple):
@@ -210,7 +215,7 @@ def village_walks(spec, country, sidewalk, frontage=(0., 0.), infer=False, build
         else:
             infer_path = infer and main and (spec.urban or max(frontage) >= .15)
         sides = (1 if frontage[0] > frontage[1] + .05 else -1,) if sidewalk == "yes" or infer_path else ()
-    walk = Walk(1.12, .9, LOW_EDGE_HEIGHT, "pavers" if country in {"RO", "PL", "NL"} else "concrete")
+    walk = Walk(1.12, .9, LOW_EDGE_HEIGHT, "pavers" if country in {"RO", "PL", "NL", "BE"} else "concrete")
     return tuple(walk if side in sides else None for side in (1, -1))
 
 
@@ -272,7 +277,7 @@ def mapped_slabs_enabled():
     return revisit.switch_on("BNE_MAPPED_FOOTPATHS")
 
 
-def mapped_walk(feats, i, slabs=None):
+def mapped_walk(feats, i, slabs=None, country=None):
     """Low slab for a mapped sidewalk or an explicitly paved footway."""
     import mapgeom
     import roads
@@ -303,9 +308,10 @@ def mapped_walk(feats, i, slabs=None):
     raw = str(roads._surface_value(feats, i) or "").strip().lower()
     token = roads.surface_token(raw) if raw else None
     surface = MAPPED_SURFACE.get(raw) or MAPPED_SURFACE.get(token)
+    au_sidewalk = slabs and country == "AU" and subclass == "sidewalk"
     if slabs:
         if token == "paved" or (surface is None and raw in {"", "unknown"} and subclass == "sidewalk"):
-            surface = "slabs"
+            surface = "concrete" if au_sidewalk else "slabs"
         if surface is None or surface == "gravel":
             return None
     else:
@@ -313,11 +319,12 @@ def mapped_walk(feats, i, slabs=None):
     width = roads._osm(feats, "width", i, .55, MAPPED_WALK_MAX_WIDTH)
     if width is None:
         width = roads._rule_value(feats.rules.get("width"), i)
-    width = float(width) if width is not None and .55 <= float(width) <= MAPPED_WALK_MAX_WIDTH else 1.4
-    return Walk(width, .2, .035, surface)
+    default_width = AU_FOOTPATH_WIDTH if au_sidewalk else 1.4
+    width = float(width) if width is not None and .55 <= float(width) <= MAPPED_WALK_MAX_WIDTH else default_width
+    return Walk(width, .2, AU_FOOTPATH_REVEAL if au_sidewalk else .035, surface)
 
 
-def mapped_walks(frame, cells, near):
+def mapped_walks(frame, cells, near, country=None):
     """Ground sidewalk lines already present in Overture's road layer."""
     import mapgeom
     import roads
@@ -334,7 +341,7 @@ def mapped_walks(frame, cells, near):
             fid = str(feats.ids[i])
             if fid in result:
                 continue
-            walk = mapped_walk(feats, i)
+            walk = mapped_walk(feats, i, country=country)
             if walk is None:
                 continue
             for ring in roads.ground_parts(feats, i):

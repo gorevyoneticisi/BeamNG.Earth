@@ -4164,9 +4164,10 @@ class Server:
             except Exception as ex:
                 log.warning("deck pads: tile %s_%s: %s: %s", tx, ty, type(ex).__name__, ex)
         pads = [p for p in pads_near if roadsmod.box_owns(box, float(p[1][0]), float(p[1][1]))]
-        parapets = roadmeshmod.parapet_runs(chunks, ctx, ground=cover, pads=pads_near)
         import guardrails as guardrailsmod
         import bridgerailings
+        parapets = roadmeshmod.parapet_runs(chunks, ctx, ground=cover, pads=pads_near,
+                                            per_bridge=bridgerailings.applies(anchor.frame, designsmod.tile_reach(box)))
         infra_fn = lambda key: self.mapdata.cell(key, layers=("infrastructure",), kind="demand").layers.get("infrastructure")
         low_parapet_decks = set()
         deck_parts = []                 # the bridges' parts near the tile (the median barriers' on joined decks too)
@@ -4225,8 +4226,8 @@ class Server:
                                  low_parapet_decks=low_parapet_decks, pads=pads,
                                  railing_decks=bridgerailings.railing_decks(
                                      anchor.frame, parapets, low_parapet_decks,
-                                     towns=bridgerailings.tile_towns(
-                                         anchor.frame, parapets, cell_fn,
+                                     towns=lambda runs: bridgerailings.tile_towns(
+                                         anchor.frame, runs, cell_fn,
                                          lambda f: roadsmod.road_specs(f, urban, self.road_widths,
                                                                        self.left_hand(anchor)))))
         import fences
@@ -15581,6 +15582,9 @@ def main():
     home = os.path.expanduser("~")
     ap = earthargs.build_parser(parser_spec(), home)     # (the option table the supervisors parse with too)
     args = ap.parse_args()
+    if args.sidewalks == "off" and revisitmod.switch_on("BNE_MAPPED_FOOTPATHS"):
+        # Ground paint and the slab workers must use the same effective switch.
+        os.environ["BNE_MAPPED_FOOTPATHS"] = "off"
     start_cores(args)       # (before the first thread: the log listener next, the packaged launcher's parent watch)
     START_GUARD()
     serverlog.configure(logging.DEBUG if args.verbose else logging.INFO)

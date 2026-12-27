@@ -315,6 +315,10 @@ class RemoteFile:
                 return None
             if len(b) != want:
                 return None
+        # (or at its full length with only zeros in it, NTFS after a power cut. A block that is all zeros at its source
+        # is fetched again whenever it is not in memory: the files read here are compressed, so there is hardly one)
+        if len(b) and not any(bytes(b[:64])) and bytes(b).count(0) == len(b):
+            return None
         with self._lock:
             self.stats["disk_blocks"] += 1
         self._remember(i, b)

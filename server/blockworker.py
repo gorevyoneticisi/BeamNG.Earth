@@ -1785,6 +1785,7 @@ def _roads_tile_cached(aid, lat, lon, zoom, tx, ty, out_dir, vfs_dir, sidewalks,
     seat = _tile_seat(aid, lat, lon, zoom, (tx, ty), q)
     with revisit.scope() as sign_inputs:
         polish = plsigns.cache_parts((lat, lon), roadsmod_tile_bbox(tx, ty), rsigns, getattr(_s, "md", None))
+    lamps = _lamps_key(geodesy.EnuFrame(lat, lon), roadsmod_tile_bbox(tx, ty))
     k = revisit.key("roads", *(() if seat is None else (seat.key,)), *revisit.frame_parts(lat, lon), zoom, tx, ty, bool(sidewalks), float(lift),
                     bool(buildings), bool(left_hand), bool(mph), None if q is None else float(q), bool(gas_stations),
                     _md_versions(bool(buildings)), float(buried), lamp_region, country, *cliff_settings.cache_parts,
@@ -1795,8 +1796,10 @@ def _roads_tile_cached(aid, lat, lon, zoom, tx, ty, out_dir, vfs_dir, sidewalks,
                     *_surf_tags(geodesy.EnuFrame(lat, lon), *roadsmod_tile_bbox(tx, ty)),
                     _nyc_key(geodesy.EnuFrame(lat, lon), roadsmod_tile_bbox(tx, ty)) if buildings else None,
                     ("rules", _ground_rules()),     # (policy R: its bridge chains read airport ground anywhere)
-                    *_lamps_key(geodesy.EnuFrame(lat, lon), roadsmod_tile_bbox(tx, ty)),
-                    *(threedmr.lod_cache_parts() if buildings else ()), *polish, bool(de_junctions), *de, *nvdb_markings.cache_parts(country))
+                    *lamps,
+                    *(threedmr.lod_cache_parts() if buildings else ()), *polish,
+                    bool(de_junctions), *de, *nvdb_markings.cache_parts(country),
+                    *(_india_key(geodesy.EnuFrame(lat, lon), roadsmod_tile_bbox(tx, ty)) if buildings else ()))
     wh = _where_enu(lat, lon, *roadsmod_tile_bbox(tx, ty),
                     sidewalks=bool(sidewalks), lift=float(lift), buildings=bool(buildings),
                     **cliff_settings.cache_options,
@@ -1812,7 +1815,8 @@ def _roads_tile_cached(aid, lat, lon, zoom, tx, ty, out_dir, vfs_dir, sidewalks,
                          lambda path, extra: (path, int(extra.get("n", 0)),
                                               [(sid, [(np.asarray(la), np.asarray(lo)) for la, lo in rs])
                                                for sid, rs in extra.get("pads", [])]), wh,
-                         cacheable=not (sign_inputs.n or sign_inputs.lidar) and (seat is None or seat.cacheable))
+                         cacheable=not (sign_inputs.n or sign_inputs.lidar) and (seat is None or seat.cacheable),
+                         same=lambda: _lamps_key(geodesy.EnuFrame(lat, lon), roadsmod_tile_bbox(tx, ty)) == lamps)
 
 
 def _md_versions(buildings=False):
@@ -1852,11 +1856,18 @@ def _nyc_key(frame, box, cache_dir=None):
                                    peek=cache_dir is not None)
 
 
+def _india_key(frame, box):
+    """buildings.india_key: the border data in the key of a tile that may hold Indian houses, () elsewhere."""
+    import buildings as buildingsmod
+    return buildingsmod.india_key(frame, box)
+
+
 def _lamps_key(frame, box, cache_dir=None):
     """() or ("hklamps", digest): Hong Kong's street lamp records (hklamps.revision) the tile over ENU box (x0, y0, x1,
     y1) in frame reads, in its key: nothing far from Hong Kong, with the lamps off or without a cache folder (the key as
-    before). cache_dir: the folder, when it is not the map data's (the server's own guess of a worker's key,
-    earthd.Server.geo_content_key)."""
+    before). The records as they are on disk now: a build that waited for absent ones is not kept under the key made
+    before them (_geo_content, _roads_tile_cached: the part asked again after the build). cache_dir: the folder,
+    when it is not the map data's (the server's own guess of a worker's key, earthd.Server.geo_content_key)."""
     import worldprops
     cd = cache_dir or getattr(getattr(_s, "md", None), "cache_dir", None) if _s is not None else cache_dir
     if not cd or not worldprops.MAPPED_LAMPS:
@@ -1950,11 +1961,12 @@ def _where_enu(lat, lon, x0, y0, x1, y1, **settings):
 
 
 def _revisit_tile(kind, k, aid, tx, ty, out_dir, vfs_dir, name, build, extra_of, result_of, where=None, files_of=None,
-                  cacheable=True):
+                  cacheable=True, same=None):
     """A tile written to out_dir as name (a JSON pointing to its shapes in vfs_dir) from the revisit cache (key k), or
     built (build() -> its result) and kept there when complete (its revisit.scope clean). extra_of(result): JSON data
     kept with it; result_of(vfs path of name, that data): the result again on a hit. The session's names (vfs_dir, the
-    anchor id) are taken out of the kept files and put back."""
+    anchor id) are taken out of the kept files and put back. same(): asked after the build, False when k no longer names
+    what the build read (Hong Kong's lamp records came during it, _lamps_key): not kept."""
     import revisit
     mine = [(f"{vfs_dir}/", "@V@/"), (f"_{aid}_{tx}_{ty}", f"_@A@_{tx}_{ty}")]
     got = revisit.load(_s.cache_dir, kind, k)
@@ -1969,7 +1981,7 @@ def _revisit_tile(kind, k, aid, tx, ty, out_dir, vfs_dir, name, build, extra_of,
     with revisit.scope() as f0:         # (this build's faults alone: revisit.scope)
         res = build()
     keep, until = f0.kept_until()      # (keep: nothing it read failed or was missing; until: an answer it read expires)
-    if res is not None and revisit.ON and keep and cacheable:
+    if res is not None and revisit.ON and keep and cacheable and (same is None or same()):
         try:
             with open(os.path.join(out_dir, name), encoding="utf-8") as f:
                 text = f.read()
@@ -2501,9 +2513,11 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
     if any(c.get("rs_face") for c in chunks):     # (BNE_ROADSYS=surface: the decks' junctions are the faces' zones)
         pads_near = []
     pads = [p for p in pads_near if roadsmod.box_owns(box, float(p[1][0]), float(p[1][1]))]
-    parapets = roadmeshmod.parapet_runs(chunks, ctx, ground=cover, pads=pads_near)
     import guardrails as guardrailsmod
     import bridgerailings
+    import designs
+    parapets = roadmeshmod.parapet_runs(chunks, ctx, ground=cover, pads=pads_near,
+                                        per_bridge=bridgerailings.applies(frame, designs.tile_reach(box, skin_margin)))
     infra_fn = lambda key: _s.md.cell(key, layers=("infrastructure",), kind="demand").layers.get("infrastructure")
     low_parapet_decks = set()
     deck_parts = []                 # the bridges' parts near the tile (the median barriers' on joined decks too)
@@ -2556,8 +2570,8 @@ def _tile_parts(mark, frame, tile, zoom, g, buildings, left_hand, mph, gas_stati
                                parapets=parapets, low_parapet_decks=low_parapet_decks, pads=pads,
                                railing_decks=bridgerailings.railing_decks(
                                    frame, parapets, low_parapet_decks,
-                                   towns=bridgerailings.tile_towns(
-                                       frame, parapets, cell_fn,
+                                   towns=lambda runs: bridgerailings.tile_towns(
+                                       frame, runs, cell_fn,
                                        lambda f: roadsmod.road_specs(f, urban, _s.widths, left_hand))))
     mark("deck_mesh")
     import fences
@@ -3103,7 +3117,8 @@ def _geo_content_key(key, zoom, buildings, left_hand, mph, gas_stations, buried,
                        *plsigns.cache_parts(tile.frame, tile.box, rsigns, getattr(_s, 'md', None), cache_dir),
                        *_lamps_key(tile.frame, tile.box, cache_dir),
                        *deck_key, bool(de_junctions), *de, *(threedmr.lod_cache_parts() if buildings else ()),
-                       *nvdb_markings.cache_parts(country))
+                       *nvdb_markings.cache_parts(country),
+                       *(_india_key(tile.frame, tile.box) if buildings else ()))
 
 
 @storefrontpack.tile_scope("scratch", session_dir=True)
@@ -3229,6 +3244,7 @@ def _geo_content(gx, gy, zoom, out_dir, vfs_dir, buildings, left_hand, mph, gas_
     import revisit
     tile = geotiles.geobox(gx, gy)
     names = geo_names(tile.key)
+    lamps = _lamps_key(tile.frame, tile.box)        # (before the key: records that come after it are seen below)
     import tempfile
     # Resolving the key can read a fall-back Mapillary snapshot, including from an enclosing build_inputs scope.
     with ExitStack() as cleanup, revisit.scope() as fk:     # (fk: the key's own reads, PR #1485; f0 below: the build's)
@@ -3295,7 +3311,9 @@ def _geo_content(gx, gy, zoom, out_dir, vfs_dir, buildings, left_hand, mph, gas_
                 keep = False
                 info["complete"] = False
         blobs[names["json"]] = document
-        if revisit.ON and keep and not P.surface_short:
+        # (Hong Kong's lamp records came during the build, _lamps_key: k says they were absent, the content has them.
+        # Whole for the game, not kept: under k it would be served for whatever records come after an absence)
+        if revisit.ON and keep and not P.surface_short and _lamps_key(tile.frame, tile.box) == lamps:
             try:
                 packed = dict(blobs)
                 packed[names["json"]] = blobs[names["json"]].replace(f"{vfs_dir}/".encode(), b"@V@/")
@@ -3736,16 +3754,16 @@ def _geo_skin_build(aid, lat, lon, zoom, gx, gy, out_dir, vfs_dir, sidewalks, li
             if wm is not None and snow is not None:
                 wm = snowroad.remap_walks(wm, snow_lines, origin, snow)
             if wm is not None:
-                cdae.write(os.path.join(out_dir, names["walk"]), wm[0], wm[1], uvs=wm[2], material=local_names(wm[3]) if local else wm[3],
-                           tri_materials=wm[4], object_name="walk")
+                sidewalksmod.write_mesh(os.path.join(out_dir, names["walk"]), *wm[:3],
+                                        local_names(wm[3]) if local else wm[3], wm[4])
                 data["walk"] = {"shape": f"{vfs_dir}/{names['walk']}", "pos": list(origin)}
                 if sidewalksmod.V2 and np.any(wm[4] == sidewalksmod.BRICK):
                     data["walk"]["townBrick"] = True
                 P_, T_, UV_, M_ = b.col.arrays()
                 cm = _clip_mesh((P_, T_, UV_, [sidewalksmod.MATERIALS[0]], M_), origin, quad)
                 if cm is not None:
-                    cdae.write(os.path.join(out_dir, names["walkcol"]), cm[0], cm[1], uvs=cm[2],
-                               material=sidewalksmod.MATERIALS[0], collision_only=True)
+                    sidewalksmod.write_mesh(os.path.join(out_dir, names["walkcol"]), *cm[:3],
+                                            sidewalksmod.MATERIALS[0], collision=True)
                     data["walkcol"] = {"shape": f"{vfs_dir}/{names['walkcol']}", "pos": list(origin)}
                 boxes = roadsmod.collider_boxes(walks, None)
                 if boxes.get("walk"):
@@ -4797,7 +4815,8 @@ def far_buildings_tile(aid, lat, lon, zoom, tx, ty, out_dir, vfs_dir, lamp_regio
     frame = geodesy.EnuFrame(lat, lon)
     k = revisit.key("bldfar", *revisit.frame_parts(lat, lon), zoom, tx, ty,
                     _md_versions(True), lamp_region, bool(left_hand), _nyc_key(frame, roadsmod_tile_bbox(tx, ty)),
-                    *_airport_area(lat, lon, *roadsmod_tile_bbox(tx, ty)))
+                    *_airport_area(lat, lon, *roadsmod_tile_bbox(tx, ty)),
+                    *_india_key(frame, roadsmod_tile_bbox(tx, ty)))
     return _revisit_tile("bldfar", k, aid, tx, ty, out_dir, vfs_dir, f"bldfar_{aid}_{tx}_{ty}.json",
                          lambda: buildingsmod.far_tile(frame, tx, ty, _s.md,
                                                        lambda la, lo: ground(frame, la, lo, _s.dem.sample(la, lo, zoom)),
@@ -4818,7 +4837,8 @@ def skyline_tile(aid, lat, lon, zoom, ux, uy, out_dir, vfs_dir, lamp_region=None
     sx0, sy0, _, _ = roadsmod_tile_bbox(ux * u, uy * u)
     _, _, sx1, sy1 = roadsmod_tile_bbox(ux * u + u - 1, uy * u + u - 1)
     k = revisit.key("bldsky", *revisit.frame_parts(lat, lon), zoom, ux, uy,
-                    _md_versions(True), lamp_region, *_airport_area(lat, lon, sx0, sy0, sx1, sy1))
+                    _md_versions(True), lamp_region, *_airport_area(lat, lon, sx0, sy0, sx1, sy1),
+                    *_india_key(frame, (sx0, sy0, sx1, sy1)))
     return _revisit_tile("bldsky", k, aid, ux, uy, out_dir, vfs_dir, f"bldsky_{aid}_{ux}_{uy}.json",
                          lambda: buildingsmod.skyline_tile(frame, ux, uy, _s.md,
                                                            lambda la, lo: ground(frame, la, lo, _s.dem.sample(la, lo, zoom)),
@@ -5078,7 +5098,8 @@ def far_geo(kind, gx, gy, gzoom, out_dir, vfs_dir, lamp_region=None):
                     *(_bldhz_key(gx, gy) if kind == "bldhz" else ()),
                     # (brfar: policy R, its decks' chains read airport ground outside the box; the rest: the area tag)
                     *((("rules", _ground_rules()),) if kind == "brfar" else
-                      _airport_area(float(tile.frame.lat0), float(tile.frame.lon0), *tile.box)))
+                      _airport_area(float(tile.frame.lat0), float(tile.frame.lon0), *tile.box)),
+                    *(_india_key(tile.frame, tile.box) if kind in ("bldfar", "bldpack", "bldsky") else ()))
     frame_ll = (float(tile.frame.lat0), float(tile.frame.lon0))
     got = revisit.load(_s.cache_dir, kind, k)
     if got is not None:

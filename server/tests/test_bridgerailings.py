@@ -41,6 +41,29 @@ class Decks(unittest.TestCase):
             # deck 1 has a mapped guard rail (the map's rail wins); deck -1 (a road-system face) lies in France
             self.assertEqual(br.railing_decks(None, runs, mapped={1}, country_fn=_de), {0: False})
 
+    def test_country_at_each_runs_own_middle(self):
+        """Two bridges 200 m apart on either side of a border: each its own country's edge, in either order (the answer
+        was kept per 500 m square and the first run's served both: the automated review of PR #1587, 2026-12-22)."""
+        de, fr = _run(0, 2880.0, 2920.0), _run(1, 3080.0, 3120.0)
+        with unittest.mock.patch.dict(os.environ, {"BNE_BRIDGE_RAILINGS": "on"}):
+            self.assertEqual(br.railing_decks(None, [de, fr], country_fn=_de), {0: False})
+            self.assertEqual(br.railing_decks(None, [fr, de], country_fn=_de), {0: False})
+
+    def test_towns_asked_for_this_edges_bridges_only(self):
+        """The whole-bridge walk reads map cells, and one not at hand faults the tile: only the decks that take the edge
+        are walked, none abroad or with a mapped rail (the automated review of PR #1587, 2026-12-22)."""
+        asked = []
+
+        def towns(runs):
+            asked.append([r["fid"] for r in runs])
+            return {"a": True}
+        runs = [dict(_run(0), fid="a"), dict(_run(1), fid="railed"), dict(_run(2, 5000.0, 5040.0), fid="abroad")]
+        with unittest.mock.patch.dict(os.environ, {"BNE_BRIDGE_RAILINGS": "on"}):
+            self.assertEqual(br.railing_decks(None, runs, mapped={1}, country_fn=_de, towns=towns), {0: True})
+            self.assertEqual(asked, [["a"]])
+            self.assertEqual(br.railing_decks(None, runs[2:], country_fn=_de, towns=towns), {})
+            self.assertEqual(asked, [["a"]], "none abroad")
+
     def test_key_names_the_border_data(self):
         """The maintainer's review of PR #1587 (2026-12-01): the mesh depends on the border index, so its identity is
         in the key while the railings are on, for a tile that meets Germany (designs.near) and for no other."""
@@ -52,6 +75,14 @@ class Decks(unittest.TestCase):
             absent = "bands-v1:abc" + germany.ABSENT
             with unittest.mock.patch.object(germany, "signature", return_value=absent):
                 self.assertEqual(br.key(_frame_at(47.858, 7.690), box), (br.VERSION, absent), "no border data: keyed apart")
+
+    def test_applies_where_the_key_names_the_edge(self):
+        box = (0.0, 0.0, 100.0, 100.0)
+        for on, lat, lon, want in (("on", 47.85, 7.70, True), ("on", 39.29, -76.61, False), ("off", 47.85, 7.70, False)):
+            with unittest.mock.patch.dict(os.environ, {"BNE_BRIDGE_RAILINGS": on}):
+                self.assertEqual(br.applies(_frame_at(lat, lon), box), want)
+                if not want:
+                    self.assertEqual(br.key(_frame_at(lat, lon), box), ())
 
     def test_key_away_from_germany_asks_no_border_data(self):
         """Baltimore downloads no borders (germany.py): a tile away from germany.BOX keeps its key as before."""
@@ -202,6 +233,39 @@ class WholeBridge(unittest.TestCase):
                                  self._map([(_Spec(cls="tertiary", kmh=50.0), self.COUNTRY_ROAD[1])]))
         self.assertTrue(town, "50 km/h at the far end")
 
+    def test_ramp_from_a_bridges_middle(self):
+        """A ramp bridge that leaves another's middle for a 100 km/h road (the automated review, 2026-12-22): each its
+        own edge, the same whichever of the two a tile holds, and first or second."""
+        ramp = np.array([[450.0, 0.0], [600.0, -40.0], [750.0, -80.0]])
+        out = (_Spec(cls="secondary", kmh=100.0), np.array([[750.0, -80.0], [825.0, -100.0]]))
+        near = _Map([("main", _line(0.0, 900.0)), ("ramp", ramp)], [self.VILLAGE, self.VILLAGE_FAR, out])
+        main = dict(_run(0, 310.0, 590.0, 5.0), fid="main")
+        side = dict(_run(1), edge=ramp + [0.0, 5.0], fid="ramp")
+        with unittest.mock.patch.dict(os.environ, {"BNE_BRIDGE_RAILINGS": "on"}):
+            self.assertEqual(br.bridge_towns([main], near), {"main": True})
+            self.assertEqual(br.bridge_towns([side], near), {"ramp": False})
+            self.assertEqual(br.bridge_towns([side, main], near), {"main": True, "ramp": False})
+            self.assertEqual(br.bridge_towns([main, side], near), {"main": True, "ramp": False})
+
+    def test_ramp_without_an_approach(self):
+        """A short piece between the middles of other bridges, or ending with no road near: the edge of the bridge it
+        ends on, through another such piece too (Freiburg, OSM service ramps at 47.991, 7.856)."""
+        ramp = np.array([[450.0, 0.0], [500.0, -15.0], [550.0, -30.0]])
+        spur = np.array([[500.0, -15.0], [540.0, -20.0], [580.0, -25.0]])
+        for far, want in ((self.VILLAGE_FAR, True), (self.COUNTRY_ROAD, False)):
+            near = _Map([("main", _line(0.0, 900.0)), ("ramp", ramp), ("spur", spur)], [self.VILLAGE, far])
+            for f, ln in (("ramp", ramp), ("spur", spur), ("main", _line(0.0, 900.0))):
+                self.assertEqual(br.chain_town([(f, ln)], near), (want, {f}), f)
+
+    def test_ramp_from_a_shared_end(self):
+        """The main bridge mapped as two ways that meet where the ramp leaves: one bridge, from every part of it."""
+        ramp = np.array([[450.0, 0.0], [600.0, -40.0], [750.0, -80.0]])
+        out = (_Spec(cls="secondary", kmh=100.0), np.array([[750.0, -80.0], [825.0, -100.0]]))
+        lines = {"m1": _line(0.0, 450.0), "m2": _line(450.0, 900.0), "ramp": ramp}
+        near = _Map(list(lines.items()), [self.VILLAGE, out])
+        self.assertEqual({f: br.chain_town([(f, ln)], near) for f, ln in lines.items()},
+                         {f: (False, set(lines)) for f in lines})
+
     def test_lane_section_fid(self):
         near = self._map([self.VILLAGE])
         with unittest.mock.patch.dict(os.environ, {"BNE_BRIDGE_RAILINGS": "on"}):
@@ -217,6 +281,33 @@ class WholeBridge(unittest.TestCase):
     def test_parapet_runs_carry_fid(self):
         runs = roadmesh.parapet_runs(Deck.CHUNKS)
         self.assertEqual({r["fid"] for r in runs}, {"railed", "plain"})
+
+    def test_face_runs_keep_their_own_fid(self):
+        """The road system's runs (BNE_ROADSYS=surface) ride on one chunk without a fid and name their bridge
+        themselves: that name reaches the town answer (St. Ilgen's Meiergasse, 2026-12-22)."""
+        def face(y, fid):
+            r = _run(0, 310.0, 590.0, y)
+            return dict(r, inner=r["edge"], line=r["edge"], nose=False, fid=fid)
+        chunks = [{"tri": True, "deck_runs": [face(5.0, "b"), face(-5.0, "b"), face(60.0, None)]}]
+        with unittest.mock.patch.dict(os.environ, {"BNE_BRIDGE_RAILINGS": "off"}):
+            self.assertEqual([r["deck"] for r in roadmesh.parapet_runs(chunks)], [-1, -1, -1], "off: as before")
+        with unittest.mock.patch.dict(os.environ, {"BNE_BRIDGE_RAILINGS": "on"}):
+            self.assertEqual([r["deck"] for r in roadmesh.parapet_runs(chunks)], [-1, -1, -1], "away from Germany")
+            runs = roadmesh.parapet_runs(chunks, per_bridge=True)
+            self.assertEqual([r["fid"] for r in runs], ["b", "b", None])
+            self.assertEqual([r["deck"] for r in runs], [-1, -1, -2], "a deck per bridge")
+            towns = br.bridge_towns(runs, self._map([self.VILLAGE, self.VILLAGE_FAR]))
+            got = br.railing_decks(None, runs, country_fn=_de, towns=towns)
+        self.assertEqual(got, {-1: True, -2: False})
+
+    def test_nearest_part_names_a_run(self):
+        """roadsurf3_decks' runs: the part the run lies along, by height too (a bridge over a bridge)."""
+        import roadsurf3_decks
+        x = np.linspace(0.0, 100.0, 11)
+        parts = [("low", None, np.c_[x, np.full(11, 0.0), np.full(11, 10.0)], 0.0),
+                 ("high", None, np.c_[x, np.full(11, 2.0), np.full(11, 20.0)], 0.0)]
+        run = np.c_[x, np.full(11, 4.0), np.full(11, 10.0), np.zeros(11), np.ones(11)]
+        self.assertEqual(roadsurf3_decks.run_fid(parts, run), "low")
 
     def test_cell_not_at_hand_faults(self):
         import revisit
@@ -259,7 +350,7 @@ class WholeBridge(unittest.TestCase):
                 return len(self.ids)
 
             def boxes(self, _frame):
-                return [(ln[:, 0].min(), ln[:, 1].min(), ln[:, 0].max(), ln[:, 1].max()) for ln in lines.values()]
+                return np.array([[*ln.min(axis=0), *ln.max(axis=0)] for ln in lines.values()])
         feats = Feats()
         with unittest.mock.patch.dict(os.environ, {"BNE_BRIDGE_RAILINGS": "on"}),                 unittest.mock.patch.object(mapcells, "cells_for_bbox", return_value=["c"]),                 unittest.mock.patch.object(roads, "bridge_specs", lambda f: [village if str(i).startswith("b") else None
                                                                               for i in f.ids]),                 unittest.mock.patch.object(roads, "bridge_parts", lambda f, i: [str(f.ids[i])]),                 unittest.mock.patch.object(roads, "ground_parts", lambda f, i: [str(f.ids[i])]),                 unittest.mock.patch.object(mapgeom, "enu_xy", lambda f, fr, ring: (lines[ring][:, 0], lines[ring][:, 1])):

@@ -48,7 +48,7 @@ import walkways
 
 log = logging.getLogger("earthd.vegetation")
 
-VERSION = 37          #(the cached cells hold their groups: 14 for the regional rules of GitHub #110; 16: the roads'
+VERSION = 38          #(the cached cells hold their groups: 14 for the regional rules of GitHub #110; 16: the roads'
                       # drawn widths and sidewalks kept clear; 17: BC's lidar canopy heights, mapdata's canopy layer 2;
                       # 18: the rounded junction corners kept clear, roadcorners.py; 19: one tree per flat crown,
                       # thin_tops; 20: none on or beside a bridge deck, _mask_decks; 21: orchard rows, canopy trees
@@ -66,8 +66,9 @@ VERSION = 37          #(the cached cells hold their groups: 14 for the regional 
                       # 33: a bus station's drive lanes cleared at the map's width, not by which station tile this
                       # process built first, and the key holds germanroads.VERSION (its specs clear the trees), tq410;
                       # 34: New Zealand's own mix of trees and bushes, nz_groups; 35: NZ keeps a forest's leaf type,
-                      # _leaf_typed; 36: fewer untyped conifers in predominantly deciduous woods; 37: France's mapped hedgerows,
-                      # BD TOPO haie, PR #1425)
+                      # _leaf_typed; 36: NZ's mapped needle-leaved forests pines, and fewer
+                      # untyped conifers in predominantly deciduous woods; 37: France's mapped hedgerows,
+                      # BD TOPO haie, PR #1425; 38: 36 and 37 together, BeamNG.Earth-Merged)
                       # with BNE_PARKS on (default) the cells live in "v<VERSION>+parks": none on park paths and the calm
                       # park understory, walkways.py (a suffix, so a bump of the number stays the owner's of the number))
 PARKS_KEY = "+parks"           # the cache folder's suffix while BNE_PARKS is on (v<VERSION>+parks)
@@ -364,6 +365,8 @@ NZ_MIX = ((0.65, 0.12, 0.15, 0.08), (0.45, 0.35, 0.15, 0.05), (0.20, 0.60, 0.18,
           (0.05, 0.75, 0.20, 0.00))                     # the shares of NZ_TREES at each
 NZ_NORTH_SOUTH = (36.0, 45.5)
 NZ_TOWN_DECIDUOUS = (0.10, 0.35)    # built-up land's European trees, north and south
+NZ_PLANTATION_PINE = 0.9            # the share of a mapped needle-leaved forest's trees that are pines (radiata
+                                    # plantations; a polygon is drawn coarser than its stands, as _leaf_share)
 NZ_PALM_MAX_M = 300.0               # palms stand on ground under this
 
 
@@ -990,6 +993,15 @@ class Vegetation:
         if _near_nz(tlat, tlon):            # (a forest's leaf type kept: its prior chose conifer or broadleaf, _leaf_typed)
             group = self._nz(group, tlat, tlon, lcls, _hash01(gx, gy, 41), _hash01(gx, gy, 42),
                              None if code is None else _leaf_typed(code))
+        if _in_box(tlat, tlon, NZ_BOX).any():
+            # New Zealand's plantations: the forests the map calls needle-leaved are pines (the "land" layer's, read
+            # here whether or not the natural-feature switches are on)
+            codes = leaf if leaf is not None else self._leaf_raster(
+                x, y, own_land if own_land is not None else self._land((mapcells.ZOOM, x, y)), chm, h.shape)
+            if codes is not None:
+                pine = is_tree & _in_box(tlat, tlon, NZ_BOX) & ((codes[jj, ii] & 3) == natural.LEAF_NEEDLE) \
+                    & (_hash01(gx, gy, 43) < NZ_PLANTATION_PINE)
+                group = np.where(pine, G_NZ_PINE, group).astype(np.uint8)
         kind = np.where(is_tree, KIND_TREE, KIND_BUSH).astype(np.uint8)
         jitter = chm.dx * 0.5
         tlon2, tlat2 = _to4326(mx[ii] + (u3 - 0.5) * jitter, my[jj] + (u4 - 0.5) * jitter)

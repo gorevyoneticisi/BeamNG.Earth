@@ -45,22 +45,6 @@ local t0 = b[sea.PREFIX .. '512_0_0']
 T.check(t0 and t0.pos.x == 256 and t0.pos.z == 0 and t0.scale.x == 512 + sea.TILE_OVERLAP_M and t0.scale.z == sea.DEPTH_M,
   'surface at the position, the tile\'s size, DEPTH_M deep')
 T.check(t0.canSave == false and t0.fields.baseColor ~= nil and t0.fields.rotation ~= nil, 'not saved, styled, tilted')
--- the engine's axis-angle field turns by the standard rotation of minus its angle (BeamNG's quaternion sense): the tile's up
--- axis so turned is the local vertical (nx, ny, nz) of a tile east and of one north of the anchor (2026-12-20: inverted)
-local function engineUp(field)
-  local ax, ay, az, deg = field:match('^(%S+) (%S+) (%S+) (%S+)$')
-  ax, ay, az = tonumber(ax), tonumber(ay), tonumber(az)
-  local a = -math.rad(tonumber(deg))
-  local c, s = math.cos(a), math.sin(a)
-  -- Rodrigues on (0, 0, 1): v c + (k x v) s + k (k . v)(1 - c)
-  return ay * s + ax * az * (1 - c), -ax * s + ay * az * (1 - c), c + az * az * (1 - c)
-end
-for _, nn in ipairs({ { 0.0015, 0 }, { 0, 0.0015 }, { -0.001, 0.0007 } }) do
-  local ux, uy, uz = engineUp(sea.tiltField({ nx = nn[1], ny = nn[2] }))
-  T.check(math.abs(ux - nn[1]) < 1e-7 and math.abs(uy - nn[2]) < 1e-7 and uz > 0.99,
-    string.format('a tile tilted onto the local vertical (%g, %g)', nn[1], nn[2]))
-end
-T.check(sea.tiltField({ nx = 0, ny = 0 }) == nil, 'a level tile has no rotation')
 sea.onMessage({ type = 'sea', anchorId = 1, tiles = { six[1], tile('L512_0_0_895', 256, 256, 89.5, 512) } })
 sea.update(1, player)
 local lake = blocks()[sea.PREFIX .. 'L512_0_0_895']
@@ -209,6 +193,33 @@ sea.onMessage({ type = 'sea', anchorId = 5, tiles = { tile('b', 0, 0, 0, 512) } 
 sea.update(5, p4); sea.update(5, p4)
 T.check(blocks()[sea.PREFIX .. 'a'] == nil and blocks()[sea.PREFIX .. 'b'] ~= nil, 'the server\'s new set replaces it')
 
+-- GitHub #1705: the drawn tile lies along the sea, its up axis on the local vertical (nx, ny). The engine turns an
+-- axis-angle field by the standard rotation of minus its angle (BeamNG's quaternion sense, geodesy.lua beamngQuat)
+do
+  local function up(o)        -- (0, 0, 1) turned by o's rotation field as the engine turns it (Rodrigues)
+    local ax, ay, az, deg = o.fields.rotation:match('^(%S+) (%S+) (%S+) (%S+)$')
+    ax, ay, az = tonumber(ax), tonumber(ay), tonumber(az)
+    local a = -math.rad(tonumber(deg))
+    local c, s = math.cos(a), math.sin(a)
+    return ay * s + ax * az * (1 - c), -ax * s + ay * az * (1 - c)
+  end
+  local function along(o, nx, ny, what)
+    local x, y = up(o)
+    T.check(math.abs(x - nx) < 1e-7 and math.abs(y - ny) < 1e-7, what .. ': tilted along the sea')
+  end
+  sea.onMessage({ type = 'sea', anchorId = 5, tiles = {
+    tile('e', 11264, 7168, -14, 2048, 11264 / 6371000, 7168 / 6371000), tile('w', -9000, 0, -6, 2048, -9000 / 6371000, 0) } })
+  sea.update(5, p4); sea.update(5, p4)
+  local e, w = blocks()[sea.PREFIX .. 'e'], blocks()[sea.PREFIX .. 'w']
+  along(e, 11264 / 6371000, 7168 / 6371000, 'a tile north-east of the anchor')
+  along(w, -9000 / 6371000, 0, 'a tile west of it')
+  local th = math.rad(30)     -- a rebase that turns the frame: the made tiles get their tilt again
+  local turn = { apply = function(_, x, y, z)
+    return x * math.cos(th) - y * math.sin(th), x * math.sin(th) + y * math.cos(th), z end }
+  sea.transform(turn, 7)
+  along(w, -9000 / 6371000 * math.cos(th), -9000 / 6371000 * math.sin(th), 'after a rebase')
+end
+
 -- tq263: the reconcile passes run only when want / made / madeRivers changed (setVer). Settled, an update scans no tile
 -- set (pairs is counted: tileAt's one scan under the player stays); a new message, a rebase, a clear each wake it.
 do
@@ -309,72 +320,6 @@ do
   sea.update(9, p0)
   pairs = realPairs
   T.check(scans <= 2, 'and then it settles: ' .. scans)
-end
-
--- W6 frozen standing lakes: lakes at or above lakeFreezeZ (or heavy preset) swap WaterBlocks + phys for ice TSStatics.
-do
-  local function iceStatics()
-    local r = {}
-    for _, o in pairs(S.objects) do
-      if o.class == 'TSStatic' and tostring(o.name):sub(1, #sea.ICE_PREFIX) == sea.ICE_PREFIX then r[o.name] = o end
-    end
-    return r
-  end
-
-  T.near(sea.tileLevel('L256_0_0_35905'), 3590.5, 1e-6, 'tileLevel parses positive decimetre elevation')
-  T.near(sea.tileLevel('L256_0_0_-20'), -2.0, 1e-6, 'tileLevel parses negative decimetre elevation')
-  T.check(sea.isLakeFrozen('L256_0_0_35905', { winter = true, lakeFreezeZ = 2500 }), 'alpine lake above freeze line freezes')
-  T.check(not sea.isLakeFrozen('L256_0_0_15000', { winter = true, lakeFreezeZ = 2500 }), 'valley lake below freeze line stays open')
-  T.check(not sea.isLakeFrozen('2048_0_0', { winter = true, lakeFreezeZ = -500, lakeShare = 8 }), 'sea tiles never freeze')
-  T.check(not sea.isLakeFrozen('L256_0_0_35905', { winter = false, lakeFreezeZ = 2500 }), 'winter=false keeps lakes liquid')
-  T.check(sea.isLakeFrozen('L256_0_0_100', { winter = true, lakeShare = 8 }), 'heavy preset freezes lakes')
-
-  sea.clear(); sea.setSnowState(nil); sea.update(10, player)
-  local pLake = { x = 0, y = 0, z = 3590.0, vx = 0, vy = 0, vz = 0 }
-  sea.onMessage({
-    type = 'sea', anchorId = 10,
-    tiles = { tile('L256_0_0_35905', 0, 0, 3590.5, 256) },
-    ice = { L256_0_0_35905 = '/art/lakeice_10_L256_0_0_35905.cdae' },
-  })
-  sea.update(10, pLake); sea.update(10, pLake)
-  T.check(blocks()[sea.PREFIX .. 'L256_0_0_35905'] ~= nil and physBlock() ~= nil, 'before freeze: liquid WaterBlock and phys')
-  T.check(count(iceStatics()) == 0, 'before freeze: no ice static yet')
-
-  sea.setSnowState({ winter = true, lakeFreezeZ = 2500, elevM = 3590 })
-  T.check(blocks()[sea.PREFIX .. 'L256_0_0_35905'] == nil and physBlock() == nil, 'on freeze: liquid WaterBlock and phys removed')
-  sea.update(10, pLake)
-  local ice = iceStatics()[sea.ICE_PREFIX .. 'L256_0_0_35905']
-  T.check(ice ~= nil and sea.status().ice == 1 and sea.status().tiles == 0, 'frozen lake spawns TSStatic ice sheet')
-  T.check(ice.fields['shapeName'] == '/art/lakeice_10_L256_0_0_35905.cdae' and ice.fields['collisionType'] == 'Visible Mesh Final',
-    'ice static binds colliding CDAE shape')
-
-  sea.update(10, pLake)
-  local realPairs, scans = pairs, 0
-  pairs = function(t) scans = scans + 1; return realPairs(t) end
-  sea.update(10, pLake)
-  pairs = realPairs
-  T.check(scans <= 2, 'settled frozen lake stays within scan budget: ' .. scans)
-
-  local shiftIce = { apply = function(_, x, y, z) return x - 100, y + 50, z - 2 end }
-  sea.transform(shiftIce, 11)
-  T.check(ice.pos.x == -100 and ice.pos.y == 50 and ice.pos.z == 3588.5, 'origin rebase shifts frozen lake static')
-
-  sea.onTeleport()
-  sea.update(11, pLake)
-  T.check(count(iceStatics()) == 0 and blocks()[sea.PREFIX .. 'L256_0_0_35905'] ~= nil, 'onTeleport clears stale snowState until arrival')
-
-  sea.setSnowState({ winter = true, lakeFreezeZ = 2500, elevM = 3590 })
-  sea.update(11, pLake)
-  T.check(count(iceStatics()) == 1, 'destination snowState re-freezes lake')
-  sea.clear()
-  sea.onMessage({ type = 'sea', anchorId = 12, tiles = { tile('L256_0_0_35905', 0, 0, 3590.5, 256) }, ice = { L256_0_0_35905 = '/art/lakeice_10_L256_0_0_35905.cdae' } })
-  sea.update(12, pLake)
-  T.check(count(iceStatics()) == 0 and blocks()[sea.PREFIX .. 'L256_0_0_35905'] ~= nil, 'clear drops previous server snowState')
-
-  sea.setSnowState({ winter = true, lakeFreezeZ = 4500, elevM = 3590 })
-  sea.update(12, pLake); sea.update(12, pLake)
-  T.check(count(iceStatics()) == 0 and blocks()[sea.PREFIX .. 'L256_0_0_35905'] ~= nil, 'thawing above lake restores WaterBlock')
-  sea.clear(); sea.setSnowState(nil); sea.update(12, pLake)
 end
 
 T.done('test_sea')

@@ -7185,6 +7185,7 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
     if shift is not None:                   # (the markings from here on: shifted at a merge / split)
         pts = offset_polyline(pts, shift)
     motorway = cls == "motorway"
+    solid_mat = st.solid_centre or st.centre         # (a solid centre line's: New Zealand's yellow)
     lw_ = st.w_motorway if motorway else (st.w_urban or st.w) if urban else st.w           # a line's width
     sweden = st is markings.STYLES["SE"]
     barrier = sweden and kind == "paved" and _motesfri_section(spec, osm)   # (a 2+1 road's: motesfri.py)
@@ -7272,14 +7273,14 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
                 if st.warning and w < markings.WARNING_BELOW_M:
                     mark("centre", st.centre, lw_, at(off), st.warning)
                 elif st.centre == "line_yellow" or sweden or st is markings.STYLES.get("GB") \
-                        or st is markings.STYLES.get("PL"):      # (P-4: two continuous 0.12 m lines)
+                        or st is markings.STYLES.get("PL") or st.solid_centre:      # (P-4: two continuous 0.12 m lines)
                     for sd in (1, -1):
-                        mark("centre", st.centre, lw_, at(off + sd * d))
+                        mark("centre", solid_mat, lw_, at(off + sd * d))
                 else:
-                    mark("centre", st.centre, lw_, at(off))
+                    mark("centre", solid_mat, lw_, at(off))
             elif how in ("solid_right", "solid_left"):
                 sd = -1 if how == "solid_right" else 1
-                mark("centre", st.centre, lw_, at(off + sd * d))
+                mark("centre", solid_mat, lw_, at(off + sd * d))
                 mark("centre", st.centre, lw_, at(off - sd * d), cpat)
             else:
                 mark("centre", st.centre, lw_, at(off), cpat)
@@ -7290,11 +7291,11 @@ def extras(spec, pts, lon, left_hand=False, country=None, osm=None, ws=None, shi
         # more get a solid line (the Americas: double solid yellow), and in the US a town's street a double solid one;
         # otherwise one broken line in the country's colour and town / country pattern
         solid = lanes >= 4 or (st.double_centre_urban and urban)
-        if solid and (st.centre == "line_yellow" or sweden):
+        if solid and (st.centre == "line_yellow" or sweden or st.solid_centre):
             for side in (1, -1):
-                mark("centre", st.centre, lw_, offset_polyline(pts, side * (st.double_gap + lw_) / 2))
+                mark("centre", solid_mat, lw_, offset_polyline(pts, side * (st.double_gap + lw_) / 2))
         elif solid:
-            mark("centre", st.centre, lw_, pts.copy())
+            mark("centre", solid_mat, lw_, pts.copy())
         else:
             mark("centre", st.centre, lw_, pts.copy(), st.centre_urban if urban else st.centre_rural)
     if plan is None and kind == "paved" and cls in LANE_CLASSES:
@@ -7774,6 +7775,9 @@ def _mapped_walk_half(line, width):
     return width / 2 * float(np.max(dnp.norm(sidewalks.normals_2d(np.asarray(line, np.float64)[:, :2]), axis=1)))
 
 
+MAPPED_SLAB_MIN_M = .05     # retain drawable short sections between crossings and at tile edges
+
+
 def walk_drive_ranges(walks, drives, mapped_only=False):
     """Sidewalks v2: the drives of build_tile's walks (in place) gain where the road tile's house and garage driveways
     (buildings.doors / garage_drives chunks: centreline n, width w) cross them, merged with the mapped ones."""
@@ -7791,7 +7795,7 @@ def walk_drive_ranges(walks, drives, mapped_only=False):
             hw = _mapped_walk_half(pts, walk["w"])
             cols = [k for k in ("hv", "drop") if k in walk]
             data = np.column_stack([pts, *(walk[k] for k in cols)])
-            for run in cut_outside(data, [(line, half + hw) for line, half in lines], .25, min_piece=1.):
+            for run in cut_outside(data, [(line, half + hw) for line, half in lines], .25, min_piece=MAPPED_SLAB_MIN_M):
                 caps = tuple(cap if np.allclose(end[:2], edge[:2], rtol=0, atol=1e-5) else True
                              for cap, end, edge in zip(walk["caps"], (run[0], run[-1]), (pts[0], pts[-1])))
                 pieces.append({**walk, "pts": run[:, :3], "caps": caps,
@@ -16359,6 +16363,14 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
                        else sp),
                       pts, lon) for fid, sp, pts, lon in roads]
     european_walks = walks is not None and europewalks.enabled()
+    mapped_slabs = walks is not None and europewalks.mapped_slabs_enabled()
+    mapped_walks = []
+    if european_walks and not mapped_slabs:
+        # Use only the drawable parts to replace inferred paths.
+        for fid, line, style in europewalks.mapped_walks(frame, cells, near):
+            clear = [(p[:, :2], sp.width / 2 + style.width / 2) for _, sp, p, _ in roads]
+            for run in cut_outside(line, clear + list(walk_cuts), .5, min_piece=1.):
+                mapped_walks.append((fid, run, style))
     chunks = []
     if roads_out is not None:
         roads_out.extend(roads)
@@ -16561,21 +16573,9 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
     crosswalk_look = junctions.CROSSWALK
     trams = []                                  # ... and what no raised sidewalk or median runs over (rails.tram_lines)
     rail_cuts = []                              # ... nor over a railway crossing the road at grade (GitHub #579)
-    tr = _TileRoads(roads) if roads else None
-    mapped_walks = []
-    mapped_slabs = walks is not None and europewalks.mapped_slabs_enabled()
     if walks is not None:
         import railways
-        rail_cuts = railways.walk_cut_lines(frame, cells, near if mapped_slabs else own_box)
-    if mapped_slabs or european_walks:
-        for fid, line, style in europewalks.mapped_walks(frame, cells, near):
-            half = _mapped_walk_half(line, style.width) if mapped_slabs else style.width / 2
-            openings = ([(part, width + half) for part, width in (*walk_cuts, *rail_cuts)]
-                        if mapped_slabs else list(walk_cuts))
-            clear = (_RoadCuts(tr, np.ones(len(roads), bool), tr.half + half, openings)
-                     if tr is not None else openings)
-            for run in cut_outside(line, clear, .25 if mapped_slabs else .5, min_piece=1.):
-                mapped_walks.append((fid, run, style))
+        rail_cuts = railways.walk_cut_lines(frame, cells, own_box)
     if str(country or "").upper() == "SE":
         import furniture
         import markings as _gw
@@ -16744,9 +16744,13 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
         if skin_own(*tri[:2].mean(0)[:2]):
             chunks.append(mark_poly(tri))
     gore_look = {"m": "line_white", "tl": EDGE_LINE["tl"], "p": CENTRE["p"]}
-    for kind_, gw, gl in markings.gores(roads):     # ramp gores: channelizing lines and stripes (MUTCD 3B.08 / 3B.25)
+    for kind_, gw, gl in markings.gores(roads, line_country):     # ramp gores: channelizing lines and stripes (MUTCD 3B.08 / 3B.25)
         if kind_ == "fill":
             continue                                # (painted into the ground: surface.photo_roads)
+        if kind_ == "arm":
+            if skin_own(*gl[:, :2].mean(0)):
+                chunks.append(mark_poly(gl[:, :2]))
+            continue
         if kind_ == "stripe":
             mid = 0.5 * (gl[0] + gl[-1])
             if skin_own(mid[0], mid[1]):
@@ -16761,13 +16765,15 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
     # stood across the asphalt between the stall rows, Canton, 2026-10-28)
     lot_aisles = {fid for fid, (f, i, sp) in seen.items()
                   if sp.kind == "paved" and _rule_value(f.rules.get("subclass"), i) == "parking_aisle"}
+    # nor along a mapped paved driveway, nor round the corners of its mouth
+    no_edge = lot_aisles | {fid for fid, (f, i, sp) in seen.items() if is_driveway(f, i, sp)}
     # rounded corners where curbless paved roads meet (roadcorners.py, from PR #363): their fills when the roads are
     # meshes (else painted into the ground: surface.py), the gravel edge decal along each arc and a curved edge line
     # where both roads have them; corner_cuts end those road sides' straight edge lines and decals at the tangents
     import roadcorners
     corner_chunks, corner_cuts = roadcorners.tile(
         roads, box, not ROADS_IN_GROUND, line_country, left_hand,
-        rings={fid for fid, (f, i, sp) in seen.items() if is_ring(f, i)}, no_decal=lot_aisles, exact=wexact)
+        rings={fid for fid, (f, i, sp) in seen.items() if is_ring(f, i)}, no_decal=no_edge, exact=wexact)
     chunks.extend(corner_chunks)
     import drivefeat
     circle_cuts = []
@@ -16797,8 +16803,17 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
     paint_joins = rampmerges.through_joins(roads, going_on)
     # (the cut lists below as masks of the tile's roads packed once, _RoadCuts: a list of every other road per cut kind
     # and road was O(roads^2) a tile, each packed again for the kernel)
+    tr = _TileRoads(roads) if roads else None
+    if mapped_slabs:
+        slab_rail_cuts = railways.walk_cut_lines(frame, cells, near)
+        slab_roads = np.ones(len(roads), bool)
+        for fid, line, style in europewalks.mapped_walks(frame, cells, near, country=line_country):
+            half = _mapped_walk_half(line, style.width)
+            openings = [(part, width + half) for part, width in (*walk_cuts, *slab_rail_cuts)]
+            clear = _RoadCuts(tr, slab_roads, tr.half + half, openings) if tr is not None else openings
+            for run in cut_outside(line, clear, .25, min_piece=MAPPED_SLAB_MIN_M):
+                mapped_walks.append((fid, run, style))
     if roads:
-        tr = _TileRoads(roads)
         fids_l = tr.fids.tolist()
         straight_of, stems_of, going_of = _pairs_of(straight), _pairs_of(stems), _pairs_of(going_on)
         paintc_of, cornered_of = _pairs_of(paint_continuations), _pairs_of(cornered)
@@ -16955,8 +16970,7 @@ def build_tile(frame, tx, ty, cells, elev, urban_fn=None, walks=None, bridges=No
             if (look.get("kind") == "edge" or look["m"] == EDGE_DECAL["m"]) and (fid, side) in corner_cuts:
                 pieces = [cp for p in pieces for cp, _ in junctions.apply_cuts(p, corner_cuts[(fid, side)])]
             if look["m"] == EDGE_DECAL["m"]:
-                mapped_driveway = spec.kind in BUILT and fid in seen and is_driveway(seen[fid][0], seen[fid][1], spec)
-                if fid in lot_aisles or mapped_driveway:
+                if fid in no_edge:
                     continue
                 # no gravel edge where another carriageway is near: a ramp's gore and a narrow median are paved
                 pieces = [r for pc in pieces for r in cut_outside(pc, decal_blockers, 0.5)]
