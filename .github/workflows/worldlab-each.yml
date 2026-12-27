@@ -7,13 +7,13 @@ permissions:
   contents: read
 env:
   BNE_TELEMETRY: "off"
-  BRANCHES: base rail-nodes worker-memory base rail-nodes worker-memory base base rail-nodes worker-memory base
+  BRANCHES: base bridge-decks crossings out-of-reach rail-nodes worker-memory place-lookups native-loops far-tiles base
 jobs:
   each:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest]
+        os: [ubuntu-22.04, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 330
     defaults:
