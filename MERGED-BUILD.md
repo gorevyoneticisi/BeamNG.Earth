@@ -285,3 +285,24 @@ official version did not finish its roads the work done is not equal. Not measur
 Tests: 747 server test files, no failure that the build of 22 December does not have. test_integration_drive: 5 parts pass, 4 fail
 at "no prune of the previous anchor's files was observed"; the one of the four tried on that build fails there too.
 Not solved: Yokohama's first visit still has late roads, and it goes over the 8 GB set. Installed on 24 December and played once by its user: loads faster, more playable, CPU still at 100 % at times.
+
+## Upstream dev of 27 December (2026-12-27, earthfast 710)
+
+Upstream `dev` 701504ac41a merged in (195 commits after 8c09ea1d). 37 files conflicted. Where upstream took a newer
+copy of a pull request this build already had (German bridge railings #1587, ghost traffic #1769, mapped footpaths
+#1614, plain motorway lane tags, the sea tilt and Japan's parked cars, which are our #2175 and #2176), upstream's
+copy is used. Own additions are kept. The vegetation cache starts again once (version 38).
+
+Tested on this PC with the module built from this source:
+
+- Server tests: 752 files (without test_integration_drive), 13,142 passed, 216 failed; no failure that the build
+  before did not have (it had 220).
+- Mod script tests: 209 modules, all passed. Native tests: 828 passed, 4 failed, the 4 known on this PC.
+- Berlin, 2 km drives without the game, three each in changing order, Balanced power mode (35 W): CPU 1070, 1015, 1069 s
+  against 1075, 1081, 1025 s for the build before; 1, 0, 1 late road tiles against 1, 1, 0. No gain and no loss.
+
+Not tested: the game itself, other places, multiplayer.
+Not in it: upstream's open #2136, #2141, #2161, #2197, #2200, #2201, #2203.
+
+A first module of this merge was wrong: cargo took the pyo3 of another worktree from a shared target folder.
+`test_rule_row_slice_refs` found it. Touch `native/earthfast/vendor` before a build in a shared target folder.
