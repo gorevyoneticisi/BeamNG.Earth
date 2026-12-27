@@ -1,0 +1,64 @@
+name: worldlab compare
+# Fork only, never for a pull request: one place's world built from one pack by split/base (twice, for the noise),
+# split/bridge-decks and all ten split branches merged. Only the comparison text is uploaded, no map data.
+on:
+  push:
+    branches: ["ci/worldlab-compare"]
+permissions:
+  contents: read
+env:
+  BNE_TELEMETRY: "off"
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r server/requirements.txt
+      - name: Build the three versions
+        run: |
+          set -e
+          git config user.name ci; git config user.email ci@localhost
+          tool=$(git rev-parse HEAD)
+          git checkout -q --detach origin/split/base
+          for b in bridge-decks crossings out-of-reach rail-nodes worker-memory place-lookups native-loops airports far-tiles decoded-roads; do
+            git merge -q --no-edit origin/split/$b; done
+          git branch all-ten
+          git branch base origin/split/base; git branch bridge origin/split/bridge-decks
+          for v in base bridge all-ten; do
+            git checkout -q -f $v; python tools/build_native.py --fast
+            git worktree add -q --detach ../w-$v $v
+            for m in server/earthfast.abi3.so server/earthfast.pyd; do
+              if [ -f $m ] && ! git diff --quiet -- $m; then cp $m ../w-$v/$m; echo "$v $m $(sha256sum $m)"; fi; done
+          done
+          git checkout -q -f $tool
+          df -h . | tail -1
+      - name: Pack
+        run: python tools/worldlab pack 40.0690 -80.7230 --radius 4 --timeout 2400 --out ../place.zip
+      - name: Capture and compare
+        run: |
+          mkdir -p out; bad=0
+          for r in base:base base2:base bridge:bridge all-ten:all-ten; do
+            n=${r%%:*}; v=${r##*:}
+            python tools/worldlab capture --pack ../place.zip --timeout 2400 --server-dir ../w-$v/server --out ../cap-$n > out/capture-$n.txt 2>&1 || { echo "capture $n failed"; tail -30 out/capture-$n.txt; bad=1; }
+          done
+          for n in base2 bridge all-ten; do
+            echo "== base against $n"; python tools/worldlab compare ../cap-base ../cap-$n | tee out/compare-$n.txt || bad=1; done
+          exit $bad
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: compare-${{ matrix.os }}
+          path: out/*.txt
