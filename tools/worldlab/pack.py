@@ -335,7 +335,7 @@ def _fresh(path, data, names):
     """A file as it is laid down. The server asks some of them anew when they are old, by the file's time (now: they are
     new files) or by a date inside: that is set to now."""
     if path.endswith("/pinned"):
-        text = data.decode("latin-1")
+        text = data.decode("latin-1").replace("\r\n", "\n")     # (rangeread writes it in text mode: CRLF on Windows)
         if not PINNED.fullmatch(text):
             raise Refused(f"{path}: not what the server writes")
         return "\n".join([*text.split("\n")[:2], f"{time.time()}", ""]).encode()
