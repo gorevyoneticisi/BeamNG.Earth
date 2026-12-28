@@ -525,7 +525,6 @@ class Vegetation:
         self._sr16 = norway_sr16.Source(fetcher, cache_dir) if norway_sr16.ON and fetcher is not None else None
         import bdtopo                   # (France's mapped hedgerows, BD TOPO haie: PR #1425)
         self.haie = bdtopo.HaieSource(cache_dir or getattr(md, "cache_dir", None), getattr(md, "fetcher", None))
-        self.dir = os.path.join(cache_dir, "vegetation", f"v{VERSION}") if cache_dir else None
         import standalonepaths
         self._standalone_paths = standalonepaths.enabled()
         self._mem = OrderedDict()       # (folder, x, y) -> Items (_folder: the inputs' key)

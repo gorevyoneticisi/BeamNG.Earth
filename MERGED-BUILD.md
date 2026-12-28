@@ -113,7 +113,7 @@ cross-platform kind; every player on Windows builds alike), and one Hong Kong / 
 ## Releases, the fork and the server kit
 
 - Public fork: https://github.com/gorevyoneticisi/BeamNG.Earth (branch `merged`, the default). VERSION is
-  `<upstream version>.<n>` (now 1.11.6-beta) with `merged.<n>` counting this build's releases (semver: it sorts above 1.11.4-beta and its dev
+  `<upstream version>.<n>` (now 1.11.6-beta.merged.2) with `merged.<n>` counting this build's releases (semver: it sorts above 1.11.4-beta and its dev
   builds, so the update check does not offer upstream's).
 - The packaged app's update check, the BeamMP "install the app" link, the in-game update notice and bug reports point
   to the fork (`updates.REPO`); data sources stay upstream.
@@ -306,3 +306,20 @@ Not in it: upstream's open #2136, #2141, #2161, #2197, #2200, #2201, #2203.
 
 A first module of this merge was wrong: cargo took the pyo3 of another worktree from a shared target folder.
 `test_rule_row_slice_refs` found it. Touch `native/earthfast/vendor` before a build in a shared target folder.
+
+## Upstream dev of 28 December (1.11.6-beta.merged.2, 2026-12-28, earthfast 710)
+
+Upstream `dev` 5390f8a389e merged in. 64 files conflicted, most because upstream merged pull requests this build already
+had (#1154 local points of interest, now off by default; #1221, #1281, #1328, #1446, #1477, #1480, #1483 bus lines, #1583,
+#1661, #1662, #1726, #1757, #1758 and others): upstream's versions are used. #2243's runway rows replace this build's own.
+#1362 (standalone paths, off by default) is in it beside this build's park paths: with both on, paths may be drawn twice.
+Dropped: Västtrafik's timetable source; upstream's bus lines read OpenStreetMap alone. Upstream's building archives are
+read again (this build's extra columns for them are gone).
+
+Tested on one Windows PC: 762 server test files (without test_integration_drive): 13,491 passed, 238 failed. Of the
+failures the build before did not have, merge mistakes were fixed and their files run again; what is left:
+test_airportgrade's run file test and test_session_temp_cleanup's live process test (both fail on upstream's dev on this PC
+too) and test_lod2roofs_today (Tallinn's houses: this build's own rules for the former Soviet Union). 215 mod script test
+files passed. The native module's source is the one of 27 December (828 tests passed, 4 known failures).
+
+Not tested: the game itself, multiplayer.

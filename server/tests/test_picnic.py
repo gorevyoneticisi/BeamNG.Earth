@@ -299,9 +299,7 @@ class NoWaitTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             remote = SimpleNamespace(cache_dir=d)
             import struct
-            # (rows as the query gives them since PR #1154: historic and description last)
-            rows = [(7, "picnic_table", None, None, struct.pack("<BIdd", 1, 1, 2.5, 48.1), None, None),
-                    (9, None, "bbq", "", b"", "wayside_cross", "Boží muka")]
+            rows = [(7, "picnic_table", None, None, struct.pack("<BIdd", 1, 1, 2.5, 48.1)), (9, None, "bbq", "", b"")]
 
             def source(answer):
                 src = picnicsource.Source.__new__(picnicsource.Source)

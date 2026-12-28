@@ -28,6 +28,8 @@ NATIVE = os.path.join(SERVER, "..", "native", "earthfast", "src")
 # Server modules a roads decode reaches that change nothing in what it gives, each with its reason. A module missing here
 # and from roadlayercache.DECODER fails DecoderSetTest: decide which it is.
 NOT_DECODER = {
+    "standalonepaths": "asked only whether its switch is on (enabled), which the key has with the build switches",
+    "pathlayout": "osmtags takes its path classes (WIDTH) with that switch on; bump FORMAT when the classes change",
     "jobtrace": "times and counts",
     "pacer": "when a thread runs",
     "gradesep": "hooks put on the layer after it is kept (_bnge_gradesep, _bnge_neighbours); run at a later read",
