@@ -111,7 +111,7 @@ class BorderWelcomesTest(unittest.TestCase):
                     want=boards.boundary_near(p);seen.add(want)
                     self.assertEqual(boards.boundary_near(p,near),want)
         # (a box that just touches an edge's corner still counts)
-        _,_,edges=boards._state_edges();lows,highs=edges[0]
+        edges=boards._state_edges()[2];lows,highs=edges[0]
         for corner in np.concatenate([lows[:40],highs[:40]]):
             p=np.array([corner,corner+[1e-4,1e-4]])
             self.assertEqual(boards.boundary_near(p,(*p.min(0).tolist(),*p.max(0).tolist())),boards.boundary_near(p))
