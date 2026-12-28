@@ -61,10 +61,10 @@ class RequireTest(unittest.TestCase):
         def ef(**kw):
             return types.SimpleNamespace(road_swap_snapshot=lambda: None, ROAD_SWAP_SNAPSHOT_VERSION=2,
                                          FAR_LEASE_ABI=1, **kw)
-        self.assertEqual(fast.MIN_VERSION, 710)   # (BeamNG.Earth-Merged)
+        self.assertEqual(fast.MIN_VERSION, 711)   # (BeamNG.Earth-Merged)
         self.assertEqual(getattr(fast, "SPECIES_ABI", None), 1)
-        for module, ok in ((ef(VERSION=710, SPECIES_ABI=1), True), (ef(VERSION=710), False),
-                           (ef(VERSION=710, SPECIES_ABI=2), False), (ef(VERSION=709, SPECIES_ABI=1), False),
+        for module, ok in ((ef(VERSION=711, SPECIES_ABI=1), True), (ef(VERSION=711), False),
+                           (ef(VERSION=711, SPECIES_ABI=2), False), (ef(VERSION=710, SPECIES_ABI=1), False),
                            (ef(VERSION=700), False)):
             with self.subTest(module=module), mock.patch.object(fast, "_ef", module):
                 if ok:

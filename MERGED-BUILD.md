@@ -113,7 +113,7 @@ cross-platform kind; every player on Windows builds alike), and one Hong Kong / 
 ## Releases, the fork and the server kit
 
 - Public fork: https://github.com/gorevyoneticisi/BeamNG.Earth (branch `merged`, the default). VERSION is
-  `<upstream version>.<n>` (now 1.11.6-beta.merged.2) with `merged.<n>` counting this build's releases (semver: it sorts above 1.11.4-beta and its dev
+  `<upstream version>.<n>` (now 1.11.6-beta.merged.3) with `merged.<n>` counting this build's releases (semver: it sorts above 1.11.4-beta and its dev
   builds, so the update check does not offer upstream's).
 - The packaged app's update check, the BeamMP "install the app" link, the in-game update notice and bug reports point
   to the fork (`updates.REPO`); data sources stay upstream.
@@ -323,3 +323,14 @@ too) and test_lod2roofs_today (Tallinn's houses: this build's own rules for the 
 files passed. The native module's source is the one of 27 December (828 tests passed, 4 known failures).
 
 Not tested: the game itself, multiplayer.
+
+## Three fixes (1.11.6-beta.merged.3, 2026-12-28, earthfast 711)
+
+Found by the automated reviews of #2137, #2276 and #2277. No newer upstream in it: `dev` was still 5390f8a389e.
+
+- Revamped roads: the rule against digging a road under the sea (709) held every ground knot at its own ground, so on
+  ground from -1 to 0.5 m a road with no bridge near it lay on the peaks of the elevation data, 0.08 to 0.25 m up in a
+  synthetic test. It may now come down to the lowest ground within 20 m, at most 0.3 m under its own; in that test it is
+  the same as on high ground. QP_FORMAT 13, BNE_ROADSYS 19: Revamped roads are built again once.
+- Idle plan sets (plansetmem): shortening one while another thread kept its slopes on it could raise. Not seen in play.
+- Line thinning: lines of 8 columns stay with numpy, whose sum is not left to right there.

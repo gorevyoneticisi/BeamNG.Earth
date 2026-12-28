@@ -8233,6 +8233,6 @@ fn earthfast(m: &Bound<'_, PyModule>) -> PyResult<()> {
     if let Some(d) = decodesrc::digest() {
         m.add("ROADS_DECODE_SRC", d)?;    // (the roads decode's own sources: server/roadlayercache.decoder_id)
     }
-    m.add("VERSION", 710)?;  // (710: upstream 704 and what follows it in dev up to 701504ac41a; 709: roadsys prof.rs QP_FORMAT 12, no road dug under the sea; 708: upstream 1.11.6 and its deck, pier and road-system PRs; 707, BeamNG.Earth-Merged: upstream dev 703 + the PRs' kernels, the drivability fork reverted (its 706 build has its own kernel signatures: it must not load))
+    m.add("VERSION", 711)?;  // (711: roadsys prof.rs QP_FORMAT 13, low roads by the sea smoothed as elsewhere; 710: upstream 704 and what follows it in dev up to 701504ac41a; 709: roadsys prof.rs QP_FORMAT 12, no road dug under the sea; 708: upstream 1.11.6 and its deck, pier and road-system PRs; 707, BeamNG.Earth-Merged: upstream dev 703 + the PRs' kernels, the drivability fork reverted (its 706 build has its own kernel signatures: it must not load))
     Ok(())
 }
