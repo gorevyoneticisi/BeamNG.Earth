@@ -335,3 +335,8 @@ Found by the automated reviews of #2137, #2276 and #2277. No newer upstream in i
 - Idle plan sets (plansetmem): shortening one while another thread kept its slopes on it could raise. Not seen in play.
 - Mapped level ranges (roads.home_ranges): the kept list is copied out, as in #2274; before, a caller could change it.
 - Line thinning: lines of 8 columns stay with numpy, whose sum is not left to right there.
+
+Tested on one Windows PC with the module built from this source: 763 server test files, 13,506 passed, 226 failed; new
+against the build of 27 December are only the three named in the section before (airportgrade, session_temp_cleanup,
+lod2roofs_today); four others failed once in the full run and passed alone. Native road system tests: 143 passed. The
+mod is the one of merged.2. Not tested: the game itself, multiplayer, a real place by the sea.
