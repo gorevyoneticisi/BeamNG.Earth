@@ -357,6 +357,22 @@ function M._rebaseRequest(pl)
   return aLat, aLon, cx, cy
 end
 
+-- A rebase request unanswered for rebase.RESEND_S past the rebase distance (GitHub #1467: a flight went on for hours in
+-- its old frame) is asked again where the player is now; the answer to either is used (rebase.answered). prevId tells
+-- the server to keep the older one's anchor too. (A field: the main chunk is at LuaJIT's 200 locals.)
+function M._resendLateRebase(pl)
+  local p = st.pending
+  if st.releaseHold or not net.isConnected() then return end
+  local aLat, aLon, cx, cy = M._rebaseRequest(pl)
+  local late = st.clock - p.sentAt
+  rebase.resent(p, nextId(), st.clock)
+  p.lat, p.lon, p.cx, p.cy = aLat, aLon, cx, cy
+  net.send({ type = 'prepare_anchor', requestId = p.requestId, prevId = p.prevId, lat = aLat, lon = aLon, cx = cx or 0,
+    cy = cy or 0, purpose = 'rebase' })
+  log('W', 'beamngEarth', string.format('rebase request %s unanswered for %.0f s: sent again as %s at the player',
+    tostring(p.prevId), late, tostring(p.requestId)))
+end
+
 -- Terrain centre for a resync (same frame): where terrain-follow would put it now.
 local function resyncHint()
   local pl = st.player
@@ -769,6 +785,9 @@ local function commitTeleport(msg)
   -- through the world under the one-sided terrain), moved down onto the floor once that collides (2026-10-17)
   st.floorZ = msg.floorZ
   st.floorUntil = msg.floorZ and (st.clock + FLOOR_WAIT_S) or nil
+  -- on a bridge over water: up onto its deck once that collides (deckCheck)
+  st.deckWait = st.deckWanted and not st.floorZ and { till = st.clock + FLOOR_WAIT_S, at = 0 } or nil
+  st.deckWanted, st.deckLifted = nil, nil
   st.placedCam = nil          -- (an earlier teleport's camera spot: not this one's, cameraStill)
   -- The player's old coordinates may now lie anywhere on the new terrain.
   -- Lift it above the new origin in this same frame (velocity zeroed as in spawn.lua:532-534)
@@ -1245,14 +1264,18 @@ end
 local function placePlayer(z, again)
   local veh = getPlayerVehicle(0)
   local x, y = st.placeX or 0, st.placeY or 0
-  -- (a snapped teleport's spot: the server's height there is the first block's, as at the origin; a ray from above
-  -- hit the old place's buildings, still in the static collision, and the car fell 30 m, 2026-10-25. Still check
-  -- ground under the spot so a surface higher than z lifts the spawn above ground instead of spawning underground.)
-  local g = M.groundRay(z)(x, y)
-  if g and (g > z or ((x ~= 0 or y ~= 0) and not st.placeSnapped)) then
+  if (x ~= 0 or y ~= 0) and not st.placeSnapped then
     -- away from the origin (a BeamMP player's anchor): the server's height there is the raw elevation data; set down
-    -- on the collision under it (a graded road can be a few metres off); when snapped, only lift if ground > z
-    z = g + 1.0
+    -- on the collision under it (a graded road can be a few metres off)
+    local g = M.groundRay(z)(x, y)
+    if g then z = g + 1.0 end
+  elseif not again then
+    -- the server's height there is the raw elevation data's as well: up onto the block where its ground (a graded road
+    -- or slope) is higher, or the car starts under it. By the block's own height, never a ray from above: that hit the
+    -- old place's buildings, still in the static collision, and the car fell 30 m (2026-10-25), and a tunnel's roof
+    -- once the player goes down onto its floor (again: floorCheck).
+    local g = M._deckCtx.groundAt(x, y)
+    if g then z = math.max(z, g + 1.0) end
   end
   -- nothing under the spot (a hole in the terrain: a tunnel's portal before its road tile): the nearest spot that has
   -- some (safeSpot); a tunnel's tube (floorZ) is left to floorCheck
@@ -1341,6 +1364,56 @@ function M.floorCheck()
     log('I', 'beamngEarth', string.format('teleport: down onto the tunnel floor at %.1f', z))
     placePlayer(z + 1.0, true)
   end
+end
+
+-- A teleport onto a bridge over water: the server's height is the bare ground's, so the car stood under the deck, in the
+-- sea at the Lake Pontchartrain Causeway (2026-12-27). Once the road tiles there collide it goes up onto the deck, only
+-- where our water (sea.surfaceZ) stands DECK_WATER_M over the block's ground at the spot: over land the car stays down
+-- (a car park or a path under a viaduct is not in the AI graph, so the graph alone cannot tell them from the bridge).
+-- The deck: the lowest road of the AI graph over the spot (navgraph.lowestRoadZ), met by a ray from DECK_RAY_M over that
+-- road's own height, never from high above, DECK_OVER_M over the ground. Given up after FLOOR_WAIT_S, once our own car
+-- has moved DECK_MOVED_M from where it was set down (DECK_WET_MOVED_M while it is under water: it rolls as it sinks,
+-- and the graded block took 43 s at the causeway), or for a tunnel's floor (floorZ). The lift is to the spot asked for.
+-- Only a player's teleport (teleportTo): not a level start, a test tool or the far cars' switch.
+M.DECK_RAY_M, M.DECK_OVER_M, M.DECK_WATER_M, M.DECK_MOVED_M, M.DECK_EVERY_S = 2, 1, 0.5, 2, 0.25
+M.DECK_WET_MOVED_M = 15
+function M.deckCheck()
+  local dw = st.deckWait
+  local x, y = st.placeX or 0, st.placeY or 0
+  local veh = M._deckCtx.getVeh()       -- (BeamMP: our own car, or none)
+  local p = veh and veh:getPosition()
+  local gone = false
+  if p then
+    if not dw.x then                    -- (its reference point need not be the spot itself; far off: set down elsewhere)
+      dw.x, dw.y = p.x, p.y
+      gone = math.abs(p.x - x) + math.abs(p.y - y) > 15
+    end
+    local d2 = (p.x - dw.x) ^ 2 + (p.y - dw.y) ^ 2
+    if d2 > M.DECK_MOVED_M ^ 2 then
+      local top = d2 <= M.DECK_WET_MOVED_M ^ 2 and sea.surfaceZ(st.anchorId, p.x, p.y)
+      gone = not top or p.z >= top
+    end
+  end
+  if st.floorZ or st.clock > dw.till or (not veh and getPlayerVehicle(0)) or gone then
+    st.deckWait = nil
+    return
+  end
+  if st.clock < dw.at then return end
+  dw.at = st.clock + M.DECK_EVERY_S
+  local g, ray = navgraph.currentGraph(), rawget(_G, 'castRayStatic')
+  if not ray or not g or g.anchor ~= st.anchorId or not roads.settledFor(st.anchorId, x, y) then return end
+  if dw.graph ~= g then dw.graph, dw.z = g, navgraph.lowestRoadZ(g, x, y) end
+  local ground = dw.z and M._deckCtx.groundAt(x, y)
+  local water = ground and sea.surfaceZ(st.anchorId, x, y)
+  if not water or water - ground < M.DECK_WATER_M then return end
+  local d = ray(vec3(x, y, dw.z + M.DECK_RAY_M), vec3(0, 0, -1), 6)
+  local z = d and dw.z + M.DECK_RAY_M - d
+  if not z or math.abs(z - dw.z) >= FLOOR_HIT_M or z - ground < M.DECK_OVER_M then return end
+  st.deckWait = nil
+  if p and p.z > z - 0.5 then return end                  -- (on it already)
+  log('I', 'beamngEarth', string.format('teleport: up onto the bridge deck at %.1f (the water under it %.1f)', z, water))
+  st.deckLifted = true          -- (a tunnel's floor sent later: not for this car)
+  placePlayer(z + 1.0, true)
 end
 
 ------------------------------------------------------------------------------------------
@@ -1772,9 +1845,10 @@ local function onMessage(msg)
     -- (only while the car is still at that spot: sent after anchor_ready, its tube's chains solved first)
     local veh = getPlayerVehicle(0)
     local vp = veh and veh:getPosition()
-    if msg.anchorId == st.anchorId and tonumber(msg.floorZ) and (not vp
+    if msg.anchorId == st.anchorId and tonumber(msg.floorZ) and not st.deckLifted and (not vp
         or math.abs(vp.x - (st.placeX or 0)) + math.abs(vp.y - (st.placeY or 0)) < 15) then
       st.floorZ, st.floorUntil = tonumber(msg.floorZ), st.clock + FLOOR_WAIT_S
+      st.deckWait = nil
     end
   elseif t == 'space_clouds' then        -- the clouds seen from space (spaceclouds.lua / server spaceclouds.py)
     pcall(require('beamngEarth/spaceclouds').onMessage, msg, st.anchorId)
@@ -1782,23 +1856,38 @@ local function onMessage(msg)
     pcall(require('beamngEarth/globe').onMessage, msg, st.anchorId)
   elseif t == 'anchor_progress' then
     local p = st.pending
-    if p and msg.requestId == p.requestId and not p.ready then p.stage, p.progressAt = msg.stage, st.clock end
+    if p and (msg.requestId == p.requestId or (p.prevId ~= nil and msg.requestId == p.prevId)) and not p.ready then
+      p.stage, p.progressAt = msg.stage, st.clock
+    end
   elseif t == 'anchor_ready' then
     M._terrainFiles.received(msg)
     local p = st.pending
+    if p and p.purpose == 'rebase' then     -- (its re-send's answer or its own late one: _resendLateRebase)
+      local noted, sentAt = rebase.answered(p, msg.requestId, msg)
+      if noted then st.anchorLatency = st.clock - sentAt end
+      return                                -- (committed in updateWorld(): the distance rule)
+    end
     if not p or msg.requestId ~= p.requestId then return end -- stale answer
     if p.importAt then return end       -- duplicate ready while retrying the same files
-    if p.purpose == 'rebase' or (p.purpose == 'resync' and st.anchor)
+    if (p.purpose == 'resync' and st.anchor)  -- (a rebase: above)
         or ((p.purpose == 'view' or p.purpose == 'carback') and st.anchor) then
-      p.ready, p.msg = true, msg -- committed in updateWorld() (distance rule / when not paused)
-      if p.purpose == 'rebase' and p.sentAt then st.anchorLatency = st.clock - p.sentAt end
+      p.ready, p.msg = true, msg -- committed in updateWorld() (when not paused)
     else
       p.msg = msg
       M.tryPreparedAnchor(p)
     end
   elseif t == 'anchor_error' then
     local p = st.pending
-    if not p or msg.requestId ~= p.requestId then return end
+    if p and p.purpose == 'rebase' then
+      local noted = rebase.answered(p, msg.requestId, nil)
+      if not noted then return end
+      if noted ~= 'failed' then             -- (its other request is awaited or ready)
+        st.retryAt = st.clock + rebase.RETRY_S
+        return
+      end
+    elseif not p or msg.requestId ~= p.requestId then
+      return
+    end
     st.pending = nil
     st.retryAt = st.clock + rebase.RETRY_S
     if p.purpose == 'teleport' then
@@ -2032,6 +2121,9 @@ local function onMessage(msg)
   elseif t == 'place_details_result' then    -- the modding API's place details (api.lua; server placedetails.py)
     local api = rawget(_G, 'beamngEarth_api')
     if api and api._onPlaceDetails then api._onPlaceDetails(msg) end
+  elseif t == 'place_photos_result' then     -- the modding API's place photos (api.lua; server placephotos.py)
+    local api = rawget(_G, 'beamngEarth_api')
+    if api and api._onPlacePhotos then api._onPlacePhotos(msg) end
   elseif t == 'ground_result' then           -- the land's heights past the block (ground.lua; server earthd ground)
     local gm = package.loaded['beamngEarth/ground']
     if gm and gm.onResult then gm.onResult(msg) end
@@ -2405,6 +2497,7 @@ local function updateWorld(dt)
     end
   end
   if st.floorZ and not st.placeFrames then M.floorCheck() end
+  if st.deckWait and not st.placeFrames then M.deckCheck() end
   if st.placedAt and not st.placeFrames then M.fallGuard() end
   if st.placeFrames then
     st.placeFrames = st.placeFrames - 1
@@ -2529,7 +2622,7 @@ local function updateWorld(dt)
       st.deferredRefresh = nil
     end
   end
-  if mapOpen and action == 'prefetch' then action = nil end
+  if mapOpen and (action == 'prefetch' or action == 'resend') then action = nil end
   if (action == 'commit' or action == 'resync') and st.paused and not mapOpen then
     -- vehicles move only with physics running. A guard pause gives way to it: updateGuard lets go this frame, the commit
     -- runs in the first unpaused frame (urgent) and the guard pauses nothing before it (Codex stallfix #12: let go, the
@@ -2553,12 +2646,9 @@ local function updateWorld(dt)
     end
     return
   elseif action == 'discard' then
-    st.pending = nil -- the next frame prefetches at the player's position
-  elseif action == 'expire' then
-    log('W', 'beamngEarth', string.format('Rebase request %s expired after %.0f s; retrying near the player',
-      tostring(p.requestId), st.clock - p.sentAt))
-    st.pending = nil -- anchor_ready and anchor_error ignore a superseded request ID
-    st.retryAt = st.clock + rebase.RETRY_S
+    if not rebase.discarded(p) then st.pending = nil end -- the next frame prefetches at the player's position
+  elseif action == 'resend' then
+    M._resendLateRebase(pl)
   end
 
   -- an unstable car (NaN position or speed, the frames before the game resets it): no block asked for from it (the
@@ -4122,6 +4212,7 @@ teleportTo = function(lat, lon, name, kind, heading)
     end
   end
   st.placeSnapped = place ~= nil and not (okA and adLat)
+  st.deckWanted = kind == 'teleport' and not (okA and adLat)     -- (up onto a bridge's deck: deckCheck)
   st.teleportRetry = nil       -- (a new teleport replaces a failed one's retry)
   if requestAnchor(aLat, aLon, 'teleport', cx, cy, place) then
     -- (degrees clockwise from true north) for this request only: taken when its anchor commits (commitTeleport), so a
@@ -4847,6 +4938,11 @@ M.onClientPreStartMission = onClientPreStartMission
 M.onNavgraphReloaded = function() navgraph.onReloaded() end
 M.onVehicleMapmgrUpdate = function(id)
   gps.onVehicleMapmgrUpdate(id)
+  local clearance = st.inOurLevel and settings.clearanceCommand() or ''       -- (PR #1281; '' with its settings off)
+  local vehicle = clearance ~= '' and getObjectByID(id)
+  if vehicle then
+    vehicle:queueLuaCommand("if ai and (ai.mode == 'traffic' or ai.mode == 'manual') then " .. clearance .. 'end')
+  end
 end
 M.onAiRouteDone = function(id) gps.onAiRouteDone(id) end
 M.onVehicleSwitched = function(oldId, newId, player)
@@ -4886,18 +4982,6 @@ M.onModDeactivated = function(mod)
   -- the swap below and the server copy's deletion leave in place: beammp.lua), whatever copy the server sent
   pcall(beammp.onModDeactivated, mod)
   pcall(M._codeswap.check, 'turned off: ' .. tostring(type(mod) == 'table' and mod.modname or '?'), true)
-end
-
--- Preserve the GPS and optional traffic acknowledgement when adding vehicle policies.
-M._clearanceMapAck = M.onVehicleMapmgrUpdate
-M.onVehicleMapmgrUpdate = function(id)
-  M._clearanceMapAck(id)
-  local vehicle = st.inOurLevel and getObjectByID(id)
-  if vehicle then vehicle:queueLuaCommand([[
-    if not ai or (ai.mode ~= 'traffic' and ai.mode ~= 'manual') then return end
-    if not beamngEarth_oncomingClearance then extensions.load('beamngEarth_oncomingClearance') end; beamngEarth_oncomingClearance.bindMap()
-    if not beamngEarth_maneuverClearance then extensions.load('beamngEarth_maneuverClearance') end; beamngEarth_maneuverClearance.bindMap()
-  ]]) end
 end
 
 return M

@@ -39,6 +39,7 @@ chains has its breaker open, and earthd then says "Offline - using cached data" 
 One User-Agent for the whole project (USER_AGENT): the app, its version and the project URL; no
 user name, e-mail, machine name, location or session id is ever sent.
 """
+import calendar
 import collections
 import ioprofiler
 import jobtrace
@@ -436,12 +437,6 @@ POLICIES = {
 # The bus-line fallback uses the same conservative request limits, only after the primary is unavailable.
 # https://wiki.openstreetmap.org/wiki/Overpass_API#Instances_with_global_data_coverage
 POLICIES["overpass.private.coffee"] = POLICIES["overpass-api.de"]
-# Västtrafik's timetable (gtfsbus.py: one 92 MB zip a week at most, made into an index on disk): Trafiklab with the
-# player's own key (Bronze: 50 calls a month), else the Mobility Database's daily copy of the same CC0 feed
-POLICIES["opendata.samtrafiken.se"] = HostPolicy(rate=0.01, burst=1.0, max_conc=1, daily_budget=3, daily_hard=5,
-                                                 binary=True, timeout=300.0, connect_timeout=15.0, max_attempts=1,
-                                                 optional=True)
-POLICIES["files.mobilitydatabase.org"] = POLICIES["opendata.samtrafiken.se"]
 # The Wikipedias the map's search asks (geocode.wiki_langs): by the player's country and the computer's language
 WIKIPEDIA_LANGS = ("en", "de", "fr", "it", "es", "pt", "nl", "pl", "cs", "sk", "sv", "no", "da", "fi", "hu", "ro", "el",
                    "tr", "ru", "uk", "ja", "ko", "zh", "hr", "sl", "bg", "sr")
@@ -472,6 +467,11 @@ POLICIES.update({
 POLICIES["query.wikidata.org#radio"] = replace(POLICIES["query.wikidata.org"], daily_budget=150, daily_hard=250,
                                                max_bytes=4 << 20)
 
+# The Bus lines button (buslines.py): its own timeout (the query may run 25 s on the server), rate and day's count. The
+# map search's stay as they are, and a slow bus lookup does not open the search's breaker.
+POLICIES["overpass-api.de#bus"] = replace(POLICIES["overpass-api.de"], rate=1 / 30, daily_budget=20, daily_hard=30,
+                                          connect_timeout=4.0, timeout=30.0, gzip=True, max_bytes=16 << 20,
+                                          cache_ttl=30 * DAY)
 POLICIES.update({f"{lang}.wikipedia.org": HostPolicy(rate=4.0, burst=8.0, max_conc=2, daily_budget=3000, daily_hard=5000,
                                                      cache_ttl=7 * DAY, miss_ttl=None, max_wait=3.0, timeout=6.0,
                                                      max_attempts=1, optional=True, gzip=True)
@@ -654,12 +654,9 @@ ROLES = {
     "upload.wikimedia.org": "original artwork for optional Polish signs",
     "graph.mapillary.com": "additional mapped road signs in Poland",
     "overpass-api.de": "nearby category search on Enter; the bus lines near you (Bus lines)",
-    "overpass.private.coffee": "bus lines near you when the primary Overpass service is unavailable",
-    "opendata.samtrafiken.se": "Västtrafik's bus lines (Trafiklab GTFS Regional, with your Trafiklab key), weekly",
-    "files.mobilitydatabase.org": "Västtrafik's bus lines (the same feed's public copy, without a key), weekly",
     "query.wikidata.org": "notable category search on Enter",
     "routing.openstreetmap.de": "GPS routes",
-    "valhalla1.openstreetmap.de": "GPS routes without highways (the normal route meanwhile)",
+    "valhalla1.openstreetmap.de": "GPS routes without highways and bus line routes (the normal route meanwhile)",
     "earth.tgforever.net": "the BeamNG.Earth server list in BeamMP",
     "raw.githubusercontent.com": "the update check",
     "raw.githubusercontent.com#lod1": "Poland's official building outlines and heights; those cells wait for them",
@@ -740,7 +737,9 @@ class Offline(HostUnavailable):
 
 
 class BudgetExceeded(FetchError):
-    """The host's daily budget is used up (hard), or prefetch / background past 80 % of the soft one."""
+    """The host's daily budget is used up (hard), or prefetch / background past 80 % of the soft one. retry_at: the Unix
+    time the refusing day's budget resets (its end, UTC), whenever the caller gets to read this."""
+    retry_at = None
 
 
 class PolicyDenied(FetchError):
@@ -1937,7 +1936,7 @@ class Fetcher:
     def _check_budget(self, h, url, kind):
         now = self.wall() if h.policy.daily_budget is not None else 0.0
         with self._lock:
-            used = h.day["requests"]
+            used, date = h.day["requests"], self._date
             halve, warning, refusal = h.budget.check(used, kind, now)
             if halve:
                 h.bucket.set_rate(h.policy.rate / 2)
@@ -1951,7 +1950,9 @@ class Fetcher:
             message, count = refusal
             if count:
                 self._bump(h, "budget")
-            raise BudgetExceeded(f"{h.name}: {message}", url, h.name)
+            e = BudgetExceeded(f"{h.name}: {message}", url, h.name)
+            e.retry_at = calendar.timegm(time.strptime(date, "%Y-%m-%d")) + int(DAY)
+            raise e
 
     def allow(self, host, kind="prefetch"):
         """Would a request of this kind be admitted now (without taking anything)?"""

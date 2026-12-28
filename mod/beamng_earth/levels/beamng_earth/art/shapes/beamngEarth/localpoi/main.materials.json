@@ -8,15 +8,15 @@
     "Stages": [
       {
         "baseColorFactor": [
-          1.0,
-          1.0,
-          1.0,
+          0.866,
+          0.805,
+          0.746,
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.color.dds",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.normal.dds",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_wood.data.dds"
+        "baseColorMap": "/assets/materials/tileable/wood/ut_bld_wood_old/t_ut_bld_wood_old_b.color.dds",
+        "normalMap": "/assets/materials/tileable/wood/ut_bld_wood_old/t_ut_bld_wood_old_nm.normal.dds",
+        "roughnessMap": "/assets/materials/tileable/wood/ut_bld_wood_old/t_ut_bld_wood_old_r.data.dds"
       },
       {},
       {},
@@ -33,15 +33,15 @@
     "Stages": [
       {
         "baseColorFactor": [
-          1.0,
-          1.0,
-          1.0,
+          0.334,
+          0.382,
+          0.338,
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.color.dds",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.normal.dds",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_shingle.data.dds"
+        "baseColorMap": "/assets/materials/tileable/roofing/eca_bld_wood_rooftiles/t_eca_bld_wood_rooftiles_b.color.dds",
+        "normalMap": "/assets/materials/tileable/roofing/eca_bld_wood_rooftiles/t_eca_bld_wood_rooftiles_nm.normal.dds",
+        "roughnessMap": "/assets/materials/tileable/roofing/eca_bld_wood_rooftiles/t_eca_bld_wood_rooftiles_r.data.dds"
       },
       {},
       {},
@@ -58,15 +58,15 @@
     "Stages": [
       {
         "baseColorFactor": [
-          1.0,
-          1.0,
-          1.0,
+          0.748,
+          0.709,
+          0.652,
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.color.dds",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.normal.dds",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_stone.data.dds"
+        "baseColorMap": "/assets/materials/tileable/plaster/m_worn_brushed_plaster/t_worn_brushed_plaster_b.color.dds",
+        "normalMap": "/assets/materials/tileable/plaster/m_worn_brushed_plaster/t_worn_brushed_plaster_nm.normal.dds",
+        "roughnessMap": "/assets/materials/tileable/plaster/m_worn_brushed_plaster/t_worn_brushed_plaster_r.data.dds"
       },
       {},
       {},
@@ -83,15 +83,14 @@
     "Stages": [
       {
         "baseColorFactor": [
-          1.0,
-          1.0,
-          1.0,
+          0.196,
+          0.187,
+          0.193,
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.color.dds",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.normal.dds",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_ash.data.dds"
+        "roughnessFactor": 1.0,
+        "baseColorMap": "/assets/materials/tileable/soil/m_dirt/t_gm_dirt_d.dds"
       },
       {},
       {},
@@ -108,15 +107,15 @@
     "Stages": [
       {
         "baseColorFactor": [
-          1.0,
-          1.0,
-          1.0,
+          0.396,
+          0.319,
+          0.242,
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.color.dds",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.normal.dds",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_oak.data.dds"
+        "baseColorMap": "/assets/materials/tileable/wood/t_wood_old_pole/t_wood_old_pole_b.color.dds",
+        "normalMap": "/assets/materials/tileable/wood/t_wood_old_pole/t_wood_old_pole_nm.normal.dds",
+        "roughnessMap": "/assets/materials/tileable/wood/t_wood_old_pole/t_wood_old_pole_r.data.dds"
       },
       {},
       {},
@@ -133,15 +132,15 @@
     "Stages": [
       {
         "baseColorFactor": [
-          1.0,
-          1.0,
-          1.0,
+          0.079,
+          0.082,
+          0.094,
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.color.dds",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.normal.dds",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_iron.data.dds"
+        "roughnessFactor": 0.6,
+        "baseColorMap": "/assets/materials/tileable/metal/metal_paint/metal_paint_d.color.dds",
+        "normalMap": "/assets/materials/tileable/metal/metal_paint/metal_paint_nm.normal.dds"
       },
       {},
       {},
@@ -158,15 +157,15 @@
     "Stages": [
       {
         "baseColorFactor": [
-          1.0,
-          1.0,
-          1.0,
+          0.338,
+          0.442,
+          0.388,
           1.0
         ],
         "metallicFactor": 0.0,
-        "baseColorMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.color.dds",
-        "normalMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.normal.dds",
-        "roughnessMap": "/levels/beamng_earth/art/shapes/beamngEarth/localpoi/bne_lp_tin.data.dds"
+        "roughnessFactor": 0.7,
+        "baseColorMap": "/assets/materials/tileable/metal/metal_paint/metal_paint_d.color.dds",
+        "normalMap": "/assets/materials/tileable/metal/metal_paint/metal_paint_nm.normal.dds"
       },
       {},
       {},

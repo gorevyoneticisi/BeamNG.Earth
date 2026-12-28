@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import furniture  # noqa: E402
 import geodesy  # noqa: E402
 import citylamps  # noqa: E402
+import geodesy  # noqa: E402
 import poleprofiles  # noqa: E402
 import roads  # noqa: E402
 
@@ -138,6 +139,30 @@ class LampTest(unittest.TestCase):
         hy = sorted(x[1] for x in rows if x[0] == furniture.G_HYDRANT)
         self.assertGreaterEqual(len(hy), 8)
         self.assertTrue(np.allclose(np.diff(hy), furniture.HYDRANT_SPACING / 2, atol=1.0), "alternating sides")
+
+    def test_new_zealand_gets_plates_in_the_road_not_standing_hydrants(self):
+        r = road("h", "residential", True, x0=-300, x1=900)
+        rows = []
+        for side in (1, -1):
+            rows += furniture.place([r], self.walks(r, side), (0, 0, 600, 256), development=ConstantDevelopment(),
+                                    country="NZ")
+        self.assertNotIn(furniture.G_HYDRANT, [x[0] for x in rows])
+        plates = sorted((x for x in rows if x[0] == furniture.G_HYDRANT_NZ), key=lambda x: x[1])
+        self.assertGreaterEqual(len(plates), 4)
+        self.assertTrue(np.allclose(np.diff([x[1] for x in plates]), furniture.NZ_HYDRANT_SPACING / 2, atol=1.0))
+        for x in plates:
+            self.assertEqual(x[5], 1.0)                                  # (the shape's own size)
+            self.assertAlmostEqual(x[6], furniture.NZ_PLATE_H)
+            self.assertAlmostEqual(x[3], 0.0)                            # on the road, not on a kerb's height
+            self.assertAlmostEqual(x[4] % 90.0, 0.0, places=0)           # square to the road (this one runs along x)
+        # in the carriageway, a metre from the kerb: this street's sidewalks stand either side of the 8 m roadway at y = 50
+        half = r[1].width / 2.0
+        for x in plates:
+            self.assertAlmostEqual(abs(x[2] - 50.0), half - furniture.NZ_PLATE_IN_M, delta=0.05)
+        # elsewhere the hydrant stands as before
+        us = furniture.place([r], self.walks(r, 1), (0, 0, 600, 256), development=ConstantDevelopment(), country="US")
+        self.assertIn(furniture.G_HYDRANT, [x[0] for x in us])
+        self.assertNotIn(furniture.G_HYDRANT_NZ, [x[0] for x in us])
 
 
 class RacewayPropsTest(unittest.TestCase):
@@ -291,8 +316,8 @@ class PoleTest(unittest.TestCase):
         self.assertEqual(len(kept), len(free) - sum(abs(x[1] - x0 - 1.0) < reach for x in free), "only those by the track")
 
     def test_nothing_on_a_track_along_a_street(self):
-        """A track running along a town street at its curb (Albany OR's Water Avenue, the player's reports 6ECWWD96 and
-        RHSE7A23: street trees, poles and signs in the tracks): no street tree, hydrant, bench, lamp or pole within the
+        """A track running along a town street at its curb (Albany OR's Water Avenue:
+        street trees, poles and signs in the tracks): no street tree, hydrant, bench, lamp or pole within the
         bed's reach; the other side keeps its."""
         fid = next(f"dev{k}" for k in range(100) if furniture._h01(f"dev{k}", "trees") < furniture.STREET_TREE_SHARE)
         r = road(fid, "tertiary", True, x1=900.)
@@ -827,6 +852,39 @@ class NordicJunctionTest(unittest.TestCase):
         self.assertEqual(furniture.junction_controls(minors, 0, country="NO"), [])     # (the right-hand rule)
 
 
+class BelgianJunctionTest(unittest.TestCase):
+    """Belgium: B1 or the right-hand rule, a B5 (stop) only where the map has one (MB 11 October 1976, art. 8.3)."""
+
+    def arms(self, *classes):
+        ways = ((1.0, 0.0), (-1.0, 0.0), (0.0, 1.0))
+        return [(f"a{k}", roads.Spec(7.0, "paved", True, c, False), np.array(u), (0.0, 0.0), True, 80.0)
+                for k, (c, u) in enumerate(zip(classes, ways))]
+
+    def test_side_road_gives_way_and_equal_roads_have_no_sign(self):
+        self.assertEqual([(a[0], w) for a, w in furniture.junction_controls(
+            self.arms("tertiary", "tertiary", "residential"), 0, country="BE")], [("a2", furniture.G_YIELD)])
+        self.assertEqual(furniture.junction_controls(self.arms(*["residential"] * 3), 0, country="BE"), [])
+
+    def test_a_stop_sign_is_the_maps(self):
+        at = lambda stop: np.array([[0.0, 8.0, stop]])      # noqa: E731  (on the third arm)
+        for classes in (("tertiary", "tertiary", "residential"), ("residential",) * 3):
+            for stop, what in ((1.0, furniture.G_STOP), (0.0, furniture.G_YIELD)):
+                got = furniture.junction_controls(self.arms(*classes), 0, country="BE", priority=at(stop))
+                self.assertEqual([(a[0], w) for a, w in got], [("a2", what)])
+
+    def test_roundabout_entries_can_be_left_out(self):
+        two = roads.Spec(7.0, "paved", True, "tertiary", False)
+        side = roads.Spec(6.0, "paved", True, "residential", False)
+        rs = [("e", two, np.array([[0.0, 0.0, 0.0], [80.0, 0.0, 0.0]]), 0.0), ("w", two, np.array([[0.0, 0.0, 0.0], [-80.0, 0.0, 0.0]]), 0.0),
+              ("s", side, np.array([[0.0, 0.0, 0.0], [0.0, -80.0, 0.0]]), 0.0)]
+        for rings in (True, False):
+            self.assertEqual([a[0] for a in furniture.give_way_arms(rs, None, "BE", None, rings=rings)], ["s"])
+        import islands
+        with mock.patch.object(islands, "ring_fids", lambda _r: {"e", "w"}):
+            self.assertEqual([a[0] for a in furniture.give_way_arms(rs, None, "BE", None)], ["s"])
+            self.assertEqual(furniture.give_way_arms(rs, None, "BE", None, rings=False), [])
+
+
 class ArmJoinTest(unittest.TestCase):
     """GitHub #1062: a roundabout's entries ended 1-2.5 m off the ring's nodes: each a junction of one, no sign."""
 
@@ -842,6 +900,68 @@ class ArmJoinTest(unittest.TestCase):
         sizes = sorted(len(v) for v in j.values())
         self.assertEqual(sizes[-1], 3)
         self.assertTrue(any({a[0] for a in v} == {"r1", "r2", "ap"} for v in j.values()))
+
+
+
+class MappedStopUsTest(unittest.TestCase):
+    """The US honors OpenStreetMap's mapped highway=stop / give_way nodes (furniture.mapped_priority_arms,
+    the priority rows secrossings.nodes reads). The real-data fixtures of the two reported junctions, the props and
+    the AI are in test_mapped_stops_us.py; these are the decision rules in isolation."""
+
+    @staticmethod
+    def arms(side="tertiary"):
+        """A three-arm junction: a primary road through, one arm of cls (a second primary, so the class rule signs
+        nothing there) and a one-way arm leaving it."""
+        from types import SimpleNamespace as NS
+        main = NS(cls="primary", urban=True, width=8.0, oneway=False, dir=0)
+        s = NS(cls=side, urban=True, width=8.0, oneway=False, dir=0)
+        return [("m1", main, np.array([1.0, 0.0]), (0.0, 0.0), True),
+                ("m2", main, np.array([-1.0, 0.0]), (0.0, 0.0), False),
+                ("s1", s, np.array([0.0, 1.0]), (0.0, 0.0), True)]
+
+    STOP_NODE = np.array([[0.0, 10.0, 1.0]])       # a mapped highway=stop 10 m along the s1 arm
+    YIELD_NODE = np.array([[0.0, 10.0, 0.0]])
+    NO_SIGNALS = np.zeros((0, 2))                  # the map's signals, read: none here (None: guessed by class)
+
+    def test_a_mapped_stop_stands_where_the_class_rule_signs_nothing(self):
+        # tertiary meets primary: both major, no minor arm, so today's class rule stands no sign
+        self.assertEqual(furniture.junction_controls(self.arms(), 0, signals=self.NO_SIGNALS, country="US"), [])
+        got = [(a[0], w) for a, w in furniture.junction_controls(self.arms(), 0, signals=self.NO_SIGNALS,
+                                                                 country="US", priority=self.STOP_NODE)]
+        self.assertEqual(got, [("s1", furniture.G_STOP)])
+        got = [(a[0], w) for a, w in furniture.junction_controls(self.arms(), 0, signals=self.NO_SIGNALS,
+                                                                 country="US", priority=self.YIELD_NODE)]
+        self.assertEqual(got, [("s1", furniture.G_YIELD)])
+
+    def test_a_mapped_stop_is_us_only(self):
+        for country in ("GB", "FR", "CA", "MX", "AU", "JP", "DE"):
+            self.assertEqual(furniture.junction_controls(self.arms(), 0, signals=self.NO_SIGNALS, country=country,
+                                                         priority=self.STOP_NODE), [], country)
+
+    def test_a_mapped_stop_does_not_duplicate_a_class_rule_stop(self):
+        arms = self.arms("residential")
+        base = [(a[0], w) for a, w in furniture.junction_controls(arms, 0, signals=self.NO_SIGNALS, country="US")]
+        self.assertEqual(base, [("s1", furniture.G_STOP)], "the class rule stops the minor arm")
+        got = [(a[0], w) for a, w in furniture.junction_controls(arms, 0, signals=self.NO_SIGNALS, country="US",
+                                                                 priority=self.STOP_NODE)]
+        self.assertEqual(got, [("s1", furniture.G_STOP)], "one sign on the approach, not two")
+
+    def test_a_mapped_signal_beats_a_mapped_stop(self):
+        signals = np.array([[0.0, 5.0]])           # a mapped signal at the junction
+        got = furniture.junction_controls(self.arms(), 0, signals=signals, country="US", priority=self.STOP_NODE)
+        self.assertEqual({w for _a, w in got}, {furniture.G_SIGNAL})
+        self.assertNotIn(furniture.G_STOP, [w for _a, w in got])
+
+    def test_a_mapped_node_on_an_arm_leaving_gets_none(self):
+        # a one-way arm whose traffic only leaves: a mapped node on it is not an approach
+        from types import SimpleNamespace as NS
+        main = NS(cls="primary", urban=True, width=8.0, oneway=False, dir=0)
+        out = NS(cls="tertiary", urban=True, width=8.0, oneway=True, dir=1)
+        arms = [("m1", main, np.array([1.0, 0.0]), (0.0, 0.0), True),
+                ("m2", main, np.array([-1.0, 0.0]), (0.0, 0.0), False),
+                ("o1", out, np.array([0.0, 1.0]), (0.0, 0.0), True)]     # dir +1 at its start: outbound
+        self.assertEqual(furniture.junction_controls(arms, 0, signals=self.NO_SIGNALS, country="US",
+                                                     priority=self.STOP_NODE), [])
 
 
 class SplitJunctionStopTest(unittest.TestCase):

@@ -131,6 +131,8 @@ PLANS_READ = ("BNE_BUMPS", "BNE_DIRT_BANK", "BNE_DIRT_BUMP", "BNE_ENTRANCE_FLARE
               "BNE_ROADSYS", "BNE_ROADSYS_AREAS", "BNE_ROADSYS_XSEC")
 # Experimental switches the planning does not read that are still NOT on the list, and why (each keeps its keys)
 NOT_LISTED = {
+    "BNE_STANDALONE_PATHS": "changes path surfaces and vegetation cells",
+    "BNE_LOCALPOI": "props and signs of the road and sign tiles only (localpoi); needs more columns of the POI file",
     "BNE_ROAD_STATE": "local levels are keyed per road skin, outside generation plans",
     "BNE_STOREFRONTS": "road tiles export cached storefront meshes and replace procedural building geometry; "
                        "the local-only side-effect proof does not cover that pipeline",

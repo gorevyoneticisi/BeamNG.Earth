@@ -640,6 +640,7 @@ local function dropTile(key)
   if t.walk then deleteQ[#deleteQ + 1] = t.walk end
   if t.road then deleteQ[#deleteQ + 1] = t.road end
   if t.puddle then deleteQ[#deleteQ + 1] = t.puddle end
+  if t.bank then deleteQ[#deleteQ + 1] = t.bank end      -- (the snowbanks: left behind, one a tile, on a drive in snow)
   if t.deck then deleteQ[#deleteQ + 1] = t.deck end
   for _, w in ipairs(withStreamParts({ 'bld', 'bld2', 'bld3', 'bld4', 'bldcol', 'walkcol', 'tunnel', 'barrier', 'rail', 'rail2', 'rail3', 'railcol', 'railcol2', 'railcol3', 'buscol', 'boundary', 'boundary2', 'boundary3', 'boundary4', 'hedge', 'hedge2', 'hedge3', 'hedge4', 'hedgeStock', 'hedgeStock2', 'hedgeStock3', 'hedgeStock4' })) do if t[w] then deleteQ[#deleteQ + 1] = t[w] end end
   if t.wire then deleteQ[#deleteQ + 1] = t.wire end

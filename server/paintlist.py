@@ -67,12 +67,13 @@ def style():
           s.FARM_FURROW_M, s.FARM_MIX, *s.FARM_SOIL] + [v for _, col in s.GOLF_PHOTO for v in col])
     import roadappearance
     tint = roadappearance.active()
-    key = (tint, tuple(c), tuple(s.PHOTO_ROAD_RGBA.items()), tuple(s.PHOTO_ROAD_TONE.items()))
+    tones = s.photo_road_tones()
+    key = (tint, tuple(c), tuple(s.PHOTO_ROAD_RGBA.items()), tuple(tones.items()))
     got = _STYLE
     if got[0] != key:
         fast.require(NATIVE, "paint lists")
         colors = np.array([s.PHOTO_ROAD_RGBA[k] for k in s.PHOTO_ROAD_RGBA], np.float32)
-        tone = np.array([s.PHOTO_ROAD_TONE[k] for k in s.PHOTO_ROAD_RGBA], np.float32)
+        tone = np.array([tones[k] for k in s.PHOTO_ROAD_RGBA], np.float32)
         if list(s.PHOTO_ROAD_RGBA).index("paved") != 4 or len(s.GOLF_PHOTO) != 4:
             raise ValueError("paintlist: the native paint expects paved as the fifth road kind and four golf layers")
         args = (colors, tone, [float(v) for v in c])
@@ -500,6 +501,19 @@ def _build_roads(s, g, omit_v3=False):
         seen = set()
         copies = roadsmod.copies_of(feats_list)
         placement = roadsmod.placement_context(feats_list, urban_fn, widths)
+
+        import standalonepaths
+        for _, xy, width, kind in standalonepaths.parts(frame, g, feats_list, urban_fn, widths):
+            v.append(xy)
+            hp.append(np.full(len(xy), np.nan))
+            ring_off.append(ring_off[-1] + len(xy))
+            ring_kind.append(kinds.index(kind))
+            ring_taper.append(False)
+            ring_ghost.append(False)
+            feat_ring.append(len(ring_kind))
+            feat_box.append([xy[:, 0].min(), xy[:, 0].max(), xy[:, 1].min(), xy[:, 1].max()])
+            feat_m.append(width / 2)
+            feat_hwm.append(width / 2)
 
         def taper_of(f):
             return roadsmod.road_tapers(f, urban_fn, widths)

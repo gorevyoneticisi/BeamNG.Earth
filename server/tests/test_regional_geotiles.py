@@ -124,7 +124,8 @@ class RegionalGeoTest(unittest.TestCase):
         key = bw.prebuild_geo(self.gx, self.gy, 15, str(scratch), True, False, False,
                              False, 0., None, 'FR', pole_profile=self.profile)
         self.assertIsNotNone(key)
-        self.assertFalse(scratch.exists() and list(scratch.iterdir()), 'prebuilding cleans session artifacts')  # (PR #1662 may remove the folder itself)
+        self.assertFalse([p.name for p in self.root.iterdir() if p == scratch or p.name.startswith(('.late-', '.roadsg-'))],
+                         'prebuilding cleans session artifacts')
         with patch.object(bw, '_tile_parts', side_effect=AssertionError('must hit prebuilt content')):
             _, _, info, _ = self.content(self.root / 'live', self.profile)
         self.assertIn('signs', info['parts'])

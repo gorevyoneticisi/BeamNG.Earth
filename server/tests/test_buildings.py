@@ -936,6 +936,14 @@ class PlanTest(unittest.TestCase):
         self.assertAlmostEqual(h.floor_h * 5, 5 * bld.HOSPITAL_FLOOR_M + 0.6, places=6)
         self.assertEqual(bld.plan(rect(0, 0, 60, 25), {"class": "school", "height": 12.0, "num_floors": 4}, 0, 39.3,
                                   -76.6).floors, 4)
+        # (in a dense core a small one is no row house of up to four storeys; a plain building there is)
+        self.assertTrue(all(1 <= bld.plan(rect(k * 300, 0, 15, 15), {"class": "kindergarten", "seed_id": f"d{k}"}, 0,
+                                          39.3, -76.6, dense=True).floors <= 2 for k in range(40)))
+        self.assertTrue(any(bld.plan(rect(k * 300, 0, 15, 15), {"class": "", "seed_id": f"d{k}"}, 0, 39.3, -76.6,
+                                     dense=True).floors > 2 for k in range(40)))
+        # (New Zealand's low schools keep their own storeys, a mapped height's too)
+        nz = bld.plan(rect(0, 0, 40, 20), {"class": "school", "height": 9.0}, 0, -36.85, 174.76)
+        self.assertEqual(nz.floors, 3)
         # (homes, offices and places of worship keep theirs)
         self.assertEqual(bld.plan(rect(0, 0, 60, 25), {"class": "office", "height": 12.0}, 0, 39.3, -76.6).floors, 4)
         self.assertEqual(bld.plan(rect(0, 0, 20, 20), {"class": "mosque", "height": 12.0}, 0, 39.3, -76.6).floors, 4)
@@ -1801,7 +1809,8 @@ class PartsTest(unittest.TestCase):
         P = bld.build(items)[0]
         self.assertAlmostEqual(P[:, 2][P[:, 2] < 90.5].max(), 90.0, delta=0.01)
 
-    def _items(self, part_rect, part_bottom=np.nan, height=10.0):
+    def _items(self, part_rect, part_bottom=np.nan, height=10.0, part_top=5.0,
+               floors=np.nan, part_floors=np.nan, part_min_floor=np.nan, height_src=""):
         import geodesy
         f = geodesy.EnuFrame(59.42, 24.79)
 
@@ -1810,9 +1819,10 @@ class PartsTest(unittest.TestCase):
             la, lo, _ = f.enu_to_geodetic(e, n, 0.0)
             return np.stack([lo, la], 1)
         b = Feats(["B"], [ll(-100, -125, 200, 250)], **{"class": ["retail"], "height": [height], "has_parts": [1.0],
-                                                         "min_height": [np.nan]})
-        parts = Feats(["p1"], [ll(*part_rect)], building_id=["B"], height=[5.0], min_height=[part_bottom],
-                      num_floors=[np.nan], min_floor=[np.nan])
+                                                         "min_height": [np.nan], "num_floors": [floors],
+                                                         "height_src": [height_src]})
+        parts = Feats(["p1"], [ll(*part_rect)], building_id=["B"], height=[part_top], min_height=[part_bottom],
+                      num_floors=[part_floors], min_floor=[part_min_floor])
         return bld.tile_buildings(f, -256, -256, 256, 256, [b], lambda la, lo: np.zeros(np.shape(la)),
                                   part_layers=[parts])
 
@@ -1838,6 +1848,113 @@ class PartsTest(unittest.TestCase):
         items = self._items((60, 60, 21, 22), part_bottom=3.0)
         self.assertEqual(len(items), 1, "the part alone")
         self.assertEqual(len(self._items((60, 60, 21, 22), height=1.0)), 1, "(an outline mapped as a base: its part)")
+
+    def test_rooftop_part_keeps_the_building_below_it(self):
+        """Overture's Belgorod apartments have a 51 m outline and a 51–57 m rooftop part."""
+        items = self._items((-30, -20, 60, 40), part_bottom=51.0, height=51.0, part_top=57.0)
+        spans = sorted((round(s.min_h), round(s.height + s.min_h)) for s, _, _ in items)
+        self.assertEqual(spans, [(0, 51), (51, 57)])
+
+    def test_rooftop_part_and_body_mapped_in_floors(self):
+        """Four Belgorod apartment blocks have 17 floors and rooftop parts spanning floors 17–19."""
+        items = self._items((-30, -20, 60, 40), height=np.nan, floors=17,
+                            part_top=np.nan, part_floors=19, part_min_floor=17)
+        spans = sorted((s.min_h, s.height + s.min_h) for s, _, _ in items)
+        self.assertEqual(spans, [(0, 51), (51, 57)])
+
+    def test_elevated_part_below_the_roof_does_not_fill_the_outline(self):
+        items = self._items((-30, -20, 60, 40), height=np.nan, floors=17,
+                            part_top=np.nan, part_floors=19, part_min_floor=3)
+        self.assertEqual([s.min_h for s, _, _ in items], [9.0])
+
+    def test_rooftop_parts_use_the_parent_floor_scale(self):
+        cases = [
+            (24.916, "Microsoft ML Buildings", np.nan, np.nan, 14, [(0, 42), (42, 48)]),
+            (49.0, "OpenStreetMap", np.nan, np.nan, 14, [(0, 49), (49, 56)]),
+            (49.0, "OpenStreetMap", np.nan, 57.0, 14, [(0, 49), (49, 57)]),
+            (49.0, "OpenStreetMap", 42.0, 57.0, 14, [(42, 57)]),
+            (49.0, "OpenStreetMap", np.nan, np.nan, 3, [(9, 48)]),
+            (49.0, "OpenStreetMap", np.nan, 57.0, 3, [(0, 49), (0, 57)]),
+        ]
+        for height, source, bottom, top, min_floor, expected in cases:
+            with self.subTest(height=height, bottom=bottom, top=top, min_floor=min_floor):
+                items = self._items((-30, -20, 60, 40), height=height, floors=14, height_src=source,
+                                    part_top=top, part_bottom=bottom, part_floors=16, part_min_floor=min_floor)
+                self.assertEqual(sorted((s.min_h, s.height + s.min_h) for s, _, _ in items), expected)
+
+    def test_rooftop_parts_at_different_heights_keep_the_body(self):
+        """A Belgorod apartment block has a dome at 55 m and a second rooftop part at 58 m."""
+        import geodesy
+        frame = geodesy.EnuFrame(50.5945, 36.5815)
+
+        def ll(x, y, w, d):
+            ring = rect(x, y, w, d)
+            ring = np.vstack((ring, ring[0]))
+            lat, lon, _ = frame.enu_to_geodetic(ring[:, 0], ring[:, 1], 0.0)
+            return np.stack((lon, lat), axis=1)
+
+        body = Feats(["B"], [ll(-20, -20, 40, 40)], **{"class": ["apartments"], "height": [55.0],
+                                                     "num_floors": [16]})
+        for second_base, expected in [(58.0, [0.0, 55.0, 58.0]), (20.0, [20.0, 55.0])]:
+            with self.subTest(second_base=second_base):
+                parts = Feats(["p1", "p2"], [ll(-10, -10, 20, 20), ll(-4, -4, 8, 8)],
+                              building_id=["B", "B"], height=[65.0, 73.0], min_height=[55.0, second_base],
+                              roof_shape=["dome", "pyramidal"], roof_height=[np.nan, 5.0])
+                items = bld.tile_buildings(frame, -128, -128, 128, 128, [body], lambda lat, lon: np.zeros_like(lat),
+                                          part_layers=[parts])
+                self.assertEqual(sorted(s.min_h for s, _, _ in items), expected)
+                if second_base == 58.0:
+                    self.assertEqual(next(s.height for s, _, _ in items if s.min_h == 0), 55.0)
+
+    def test_rooftop_parts_stand_on_the_body_on_a_slope(self):
+        """A 40 m body and a 10 m part on its roof on ground falling 1 in 10: each took its own highest ground, so the
+        part's bottom was 1.5 m under the roof. Drawn and driven into, the part starts at the body's roof."""
+        import geodesy
+        frame = geodesy.EnuFrame(50.5945, 36.5815)
+
+        def ll(x, y, w, d):
+            ring = rect(x, y, w, d)
+            ring = np.vstack((ring, ring[0]))
+            lat, lon, _ = frame.enu_to_geodetic(ring[:, 0], ring[:, 1], 0.0)
+            return np.stack((lon, lat), axis=1)
+
+        def slope(lat, lon):
+            e, _n, _u = frame.geodetic_to_enu(np.asarray(lat, float), np.asarray(lon, float), np.zeros(np.shape(lat)))
+            return 0.1 * e
+        for shape, bottom in (("", 51.0), ("flat", 51.4), ("flat", 50.6)):
+            with self.subTest(shape=shape, bottom=bottom):
+                body = Feats(["B"], [ll(-20, -20, 40, 40)], **{"class": ["apartments"], "height": [51.0],
+                                                             "roof_shape": [shape]})
+                parts = Feats(["p1"], [ll(-5, -5, 10, 10)], building_id=["B"], height=[57.0], min_height=[bottom])
+                items = bld.tile_buildings(frame, -128, -128, 128, 128, [body], slope, part_layers=[parts])
+                (low, low_g0, low_g1), (top, top_g0, top_g1) = sorted(items, key=lambda it: it[0].min_h)
+                roof = bld.base_z(low, low_g0, low_g1) + low.height
+                self.assertAlmostEqual(low_g1, 2.0, delta=0.05)
+                self.assertAlmostEqual(roof, 2.0 + bottom, delta=0.05)
+                self.assertAlmostEqual(bld.base_z(top, top_g0, top_g1) + top.min_h, roof, places=6)
+                self.assertAlmostEqual(top.height, 57.0 - bottom, places=6)
+                P = bld.build([(top, top_g0, top_g1)])[0]
+                self.assertAlmostEqual(float(P[:, 2].min()), roof, delta=0.02)
+                C = bld.collision_mesh([(top, top_g0, top_g1)])[0]
+                self.assertAlmostEqual(float(np.asarray(C)[:, 2].min()), roof, delta=0.02)
+
+    def test_parts_over_a_pitched_roof_do_not_match_it(self):
+        """A gabled outline's mapped height is its ridge's: a part starting there would hang over the slopes."""
+        import geodesy
+        frame = geodesy.EnuFrame(50.5945, 36.5815)
+
+        def ll(x, y, w, d):
+            ring = rect(x, y, w, d)
+            ring = np.vstack((ring, ring[0]))
+            lat, lon, _ = frame.enu_to_geodetic(ring[:, 0], ring[:, 1], 0.0)
+            return np.stack((lon, lat), axis=1)
+        for shape, n in (("gabled", 1), ("flat", 2), ("", 2)):
+            body = Feats(["B"], [ll(-20, -8, 40, 16)], **{"class": ["apartments"], "height": [51.0],
+                                                        "roof_shape": [shape], "roof_height": [5.0]})
+            parts = Feats(["p1"], [ll(-18, -7, 6, 4)], building_id=["B"], height=[57.0], min_height=[51.0])
+            items = bld.tile_buildings(frame, -128, -128, 128, 128, [body], lambda la, lo: np.zeros(np.shape(la)),
+                                      part_layers=[parts])
+            self.assertEqual(len(items), n, shape)
 
     def _dome(self, num_floors, part_rect=(-6, -6, 12, 12)):
         """A 60 x 40 m building, height 54 to its lantern, with a dome part mapped without a height."""
@@ -1902,8 +2019,10 @@ class OverRoadTest(unittest.TestCase):
         items = bld.tile_buildings(self.f, 0, 0, 256, 256, [b], ground, part_layers=[parts])
         self.assertEqual(len(items), 1)
         self.assertAlmostEqual(items[0][0].height, 15.0, delta=0.01)
-        far = bld.tile_buildings(self.f, 0, 0, 256, 256, [b], ground)       # no part layer: has_parts
-        self.assertEqual(len(far), 1)
+        # no part layer: has_parts with a mapped height; storeys alone are an underground station's as well
+        self.assertEqual(len(bld.tile_buildings(self.f, 0, 0, 256, 256, [b], ground)), 0)
+        b.attrs["height"] = np.array([15.0, np.nan])
+        self.assertEqual(len(bld.tile_buildings(self.f, 0, 0, 256, 256, [b], ground)), 1)
 
     def test_a_level_below_zero_building_with_only_underground_parts_stays_out(self):
         # parts mapped underground carry a levels-derived 3.5 m height: no proof of anything above ground
@@ -1915,6 +2034,29 @@ class OverRoadTest(unittest.TestCase):
                           num_floors=[np.nan], min_floor=[np.nan], **extra)
             items = bld.tile_buildings(self.f, 0, 0, 256, 256, [b], ground, part_layers=[parts])
             self.assertEqual(len(items), 0, extra)
+
+    def test_a_level_below_zero_building_is_drawn_as_its_parts_above_ground_alone(self):
+        # one tall part, a concourse mapped by its storeys (7.5 m of them), a low part and one with no height: the
+        # tall one is drawn, near and in the skyline, with no outline round it where it covers little of it
+        ground = lambda la, lo: np.zeros(np.shape(la))
+        b = Feats(["W"], [self.ll(10, 10, 100, 80)],
+                  **{"class": ["train_station"], "height": [200.0], "level": [-1.0], "has_parts": [1.0],
+                     "num_floors": [3.0]})
+        parts = Feats(["p1", "p2", "p3", "p4"], [self.ll(10, 10, 20, 20), self.ll(40, 10, 60, 60),
+                                                 self.ll(10, 40, 20, 20), self.ll(10, 65, 20, 20)],
+                      building_id=["W"] * 4, height=[200.0, np.nan, 3.5, np.nan], min_height=[np.nan] * 4,
+                      num_floors=[np.nan, 2.5, np.nan, np.nan], min_floor=[np.nan] * 4)
+        for sky in (None, bld.SKY_PARTS_MIN_M, 500.0):
+            items = bld.tile_buildings(self.f, 0, 0, 256, 256, [b], ground, part_layers=[parts], parts_min_top=sky)
+            self.assertEqual([round(it[0].height, 2) for it in items], [200.0], sky)
+
+    def test_a_level_below_zero_building_with_storeys_only_parts_stays_out(self):
+        ground = lambda la, lo: np.zeros(np.shape(la))
+        b = Feats(["U"], [self.ll(10, 10, 60, 40)],
+                  **{"class": ["train_station"], "height": [np.nan], "level": [-1.0], "has_parts": [1.0]})
+        parts = Feats(["p1"], [self.ll(10, 10, 60, 40)], building_id=["U"], height=[np.nan], min_height=[np.nan],
+                      num_floors=[3.0], min_floor=[np.nan])
+        self.assertEqual(bld.tile_buildings(self.f, 0, 0, 256, 256, [b], ground, part_layers=[parts]), [])
 
     def test_a_footprint_over_a_street_is_lifted_over_it(self):
         b = Feats(["O", "H"], [self.ll(10, 10, 80, 60), self.ll(150, 10, 30, 30)],
@@ -2842,7 +2984,7 @@ class RoadLinesTest(unittest.TestCase):
         self.assertEqual(len(lines.half), len(lines), "a half-width per line")
 
     def test_a_machine_learned_outline_on_a_racetrack_is_not_a_building(self):
-        """Laguna Seca under the Perimeter Road's bridge (the player's report R04KNWVC): Microsoft's 49 x 12 m outline
+        """Laguna Seca under the Perimeter Road's bridge: Microsoft's 49 x 12 m outline
         along the track (its lanes and the pit wall's shadow) stood as a 5.5 m building across it. The ML test's lines
         (ML_ROAD_CLASSES) hold the raceway; the public roads' (roads_xy: lifts, sites, passages) do not."""
         from test_roads import FRAME, features
@@ -3941,6 +4083,42 @@ class RoundRoofTest(unittest.TestCase):
         self.assertEqual(hangar.roof, "round")                          # (a 20 m half span: was flat)
         self.assertGreater(hangar.height, 2.5)                          # (walls under the vault)
 
+    def _top(self, s):
+        m = bld.Mesh()
+        bld._roof(m, s, np.asarray(s.ring, np.float64), s.height, bld._Looks(s.seed))
+        return float(np.asarray(m.P).reshape(-1, 3)[:, 2].max())
+
+    def test_a_wide_vault_over_storeys_keeps_its_windows(self):
+        """An office tower or a block of flats under a wide mapped round roof keeps the vault, and its floors and
+        windows: only a hall (its class, its proportions, two mapped floors at most) is one blank metal storey."""
+        for at in ({"class": "office", "height": 120.0}, {"class": "apartments", "height": 30.0},
+                   {"height": 30.0, "num_floors": 8}, {"height": 90.0}):
+            with self.subTest(at=at):
+                s = bld.plan(rect(0, 0, 60, 40), dict(at, roof_shape="round"), 0, 48.1, 11.5)
+                self.assertEqual(s.roof, "round")
+                self.assertGreater(s.floors, 4)
+                self.assertIsNot(s.windows, False)
+                self.assertFalse(str(s.facade).startswith(bld.METALWALL))
+                self.assertAlmostEqual(self._top(s), at["height"], delta=0.5)
+
+    def test_a_low_wide_vault_ends_at_its_mapped_height(self):
+        """A 120 x 100 m hall 15 m high: 0.45 x its 50 m half span is 22.5 m of vault, which stood on 2.5 m walls to
+        25 m. The vault is as high as the walls leave it, with a mapped roof height above that too."""
+        for more in ({}, {"roof_height": 14.5}):
+            s = bld.plan(rect(0, 0, 120, 100), dict(more, roof_shape="round", height=15.0), 0, 48.1, 11.5)
+            self.assertEqual((s.roof, s.height), ("round", bld.VAULT_WALL_MIN_M))
+            self.assertAlmostEqual(self._top(s), 15.0, delta=0.05)
+        s = bld.plan(rect(0, 0, 120, 100), {"roof_shape": "round", "height": 15.0, "roof_height": 5.0}, 0, 48.1, 11.5)
+        self.assertAlmostEqual(s.height, 10.0)
+        self.assertAlmostEqual(self._top(s), 15.0, delta=0.05)
+        self.assertEqual(bld.plan(rect(0, 0, 120, 100), {"roof_shape": "round", "height": 3.0}, 0, 48.1, 11.5).roof,
+                         "flat")
+
+    def test_a_wide_vault_round_a_yard_stays_flat(self):
+        hole = rect(30, 30, 40, 20)[::-1]
+        s = bld.plan(rect(0, 0, 100, 80), {"roof_shape": "round", "height": 20.0, "_holes": [hole]}, 0, 48.1, 11.5)
+        self.assertEqual(s.roof, "flat")
+
     def test_a_vault_outline_that_does_not_fill_its_box_stays_flat(self):
         L = np.array([[0, 0], [80, 0], [80, 20], [20, 20], [20, 80], [0, 80]], float)
         s = bld.plan(L, {"roof_shape": "round", "height": 20.0}, 0, 48.1, 11.5)
@@ -4038,7 +4216,7 @@ class SkeletonGableTest(unittest.TestCase):
 
 class SkeletonValidTest(unittest.TestCase):
     def test_a_footprint_the_skeleton_gets_wrong_keeps_a_house_sized_roof(self):
-        """Eifel 50.2430,6.9358 (the player's report W545TFKJ): a house's outline cut at a carriageway's edge, its LoD2
+        """A house's outline cut at a carriageway's edge, its LoD2
         roof gabled 6.3 m on its 7.05 m height: the skeleton rose 18 km (an event of near-parallel edges far off) and the
         walls were cut to 2.5 m under it. The skeleton fails now (a node over its distance to the walls): the house's
         heightfield roof, its walls and roof the house's."""
@@ -4056,7 +4234,7 @@ class SkeletonValidTest(unittest.TestCase):
 
 class OnBridgeOverWaterTest(unittest.TestCase):
     def test_a_building_mapped_on_a_bridge_over_a_river_is_left_out(self):
-        """Blackfriars station (the player's report BEF94SAA): OSM's building, layer 1, along the railway bridge across
+        """Blackfriars station: OSM's building, layer 1, along the railway bridge across
         the Thames, drawn from the water up as a 300 m block. A layer 1 footprint mostly over water is left out; its part
         on land, one at ground level over the water (a moored ship's, a pier's tests are their own) and a part mapped with
         its own bottom up (the platforms' canopy) stay."""
