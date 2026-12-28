@@ -324,7 +324,7 @@ files passed. The native module's source is the one of 27 December (828 tests pa
 
 Not tested: the game itself, multiplayer.
 
-## Three fixes (1.11.6-beta.merged.3, 2026-12-28, earthfast 711)
+## Four fixes (1.11.6-beta.merged.3, 2026-12-28, earthfast 711)
 
 Found by the automated reviews of #2137, #2276 and #2277. No newer upstream in it: `dev` was still 5390f8a389e.
 
@@ -333,4 +333,5 @@ Found by the automated reviews of #2137, #2276 and #2277. No newer upstream in i
   synthetic test. It may now come down to the lowest ground within 20 m, at most 0.3 m under its own; in that test it is
   the same as on high ground. QP_FORMAT 13, BNE_ROADSYS 19: Revamped roads are built again once.
 - Idle plan sets (plansetmem): shortening one while another thread kept its slopes on it could raise. Not seen in play.
+- Mapped level ranges (roads.home_ranges): the kept list is copied out, as in #2274; before, a caller could change it.
 - Line thinning: lines of 8 columns stay with numpy, whose sum is not left to right there.

@@ -512,14 +512,13 @@ def home_ranges(feats, i, other, j, rngs):
     if not HOME_MAP_ON or not rngs:
         return rngs
     memo = feats.__dict__.setdefault("_home_mapped", {})
-    # (the same ranges, not the same list: level_ranges hands out a copy each time, so nothing was ever found here and a
-    # Yokohama cell mapped 2,700 times what it had mapped before. other by a token of its own: an id is used again)
-    me = other.__dict__.setdefault("_home_token", object())
+    # (compared by value: level_ranges hands out a copy each time, so the very list was never met again. other held weakly:
+    # an id is used again once its layer is gone)
     got = memo.get(i)
-    if got is not None and got[1] is me and got[2] == j and got[0] == rngs:
-        return got[3]
+    if got is not None and got[1]() is other and got[2] == j and got[0] == rngs:
+        return list(got[3])
     out = map_ranges(_single_ring(other, j), _single_ring(feats, i), rngs)
-    memo[i] = (list(rngs), me, j, out)
+    memo[i] = (list(rngs), weakref.ref(other), j, list(out))
     return out
 
 
